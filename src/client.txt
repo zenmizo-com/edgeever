@@ -1,69 +1,109 @@
-const KIND={notice:"お知らせ",event:"イベント",doc:"資料",qa:"よくある質問"};
-const TABS=[["home","ホーム","M4 11l8-7 8 7v9h-5v-6H9v6H4z"],["event","イベント","M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"],["doc","資料","M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"],["qa","質問","M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"]];
+const KIND={article:"記事",doc:"資料",video:"動画",notice:"お知らせ",event:"イベント",qa:"よくある質問"};
+const LEARN=["article","doc","video"];
+const TABS=[["","ホーム","M4 11l8-7 8 7v9h-5v-6H9v6H4z"],["new","新着","M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"],["learn","シリーズ","M4 5h7v14H4zM13 5h7v14h-7z"],["event","イベント","M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"],["qa","質問","M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"]];
 const HUB="https://edgeever.zenmizo.workers.dev/";
-let me={},people=[],admin=false,posts=[],ready=false,ui={view:"home",as:""},sayT;
+let me={},people=[],admin=false,posts=[],ready=false,demo=false,ui={as:"",q:"",kind:""},seen=new Set(),saved=new Set(),sayT;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say=t=>{$("#msg").textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>$("#msg").textContent="",5000)};
-/* 見たかどうかはサーバーに残るので、別の端末でも同じ表示になる */
-let seen=new Set();
-const mark=id=>{if(seen.has(id))return;seen.add(id);if(!ui.as)call("seen",{id}).catch(()=>{})};
-const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const boss=()=>admin&&!ui.as;
-const person=e=>people.find(p=>p.email===e);const label=p=>p?[p.company,p.name].filter(Boolean).join(" ")||p.email:"不明";
-const part=d=>String(d||"").split("-").map(Number);
-const md=d=>{const p=part(d);return p.length===3?`${p[1]}月${p[2]}日`:""};
-const wd=d=>{const p=part(d);return p.length===3?"日月火水木金土"[new Date(p[0],p[1]-1,p[2]).getDay()]||"":""};
-const btn=(act,t,cls="",x="")=>`<button class="btn ${cls}" data-act="${act}" ${x}>${t}</button>`;
-const link=(u,t)=>/^https:\/\//.test(u||"")?`<a class="btn main" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:"";
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),today=()=>iso(new Date());
+const part=d=>String(d||"").split("-").map(Number),valid=d=>/^\d{4}-\d\d-\d\d$/.test(d||"");
+const wd=d=>"日月火水木金土"[new Date(d+"T00:00:00").getDay()];
+const md=d=>{if(!valid(d))return"";const p=part(d);return `${p[0]===new Date().getFullYear()?"":p[0]+"年"}${p[1]}月${p[2]}日`};
+const ago=d=>{if(!valid(d))return"";const n=Math.round((Date.parse(today())-Date.parse(d))/864e5);return n===0?"今日":n===1?"昨日":n>1&&n<14?n+"日前":md(d)};
+const person=e=>people.find(p=>p.email===e),label=p=>p?[p.company,p.name].filter(Boolean).join(" ")||p.email:"不明";
+const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const MARK="M6 4h12v16l-6-4-6 4z";
+/* 中身 */
+const by=(...k)=>posts.filter(p=>k.includes(p.kind));
+const newest=a=>[...a].sort((x,y)=>(y.date||"").localeCompare(x.date||"")||x.title.localeCompare(y.title,"ja"));
+const learn=()=>newest(by(...LEARN));
+const coming=()=>by("event").filter(p=>p.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+const unread=p=>!seen.has(p.id);
+/* 同じ「シリーズ」名の投稿を、古い順に1つのコースとして並べる */
+const series=()=>{const m=new Map();for(const p of learn().reverse()){const k=(p.theme||"").trim();if(k)(m.get(k)||m.set(k,[]).get(k)).push(p)}return[...m].map(([name,l])=>({name,l,n:l.filter(p=>!unread(p)).length,last:l[l.length-1].date||""})).sort((a,b)=>b.last.localeCompare(a.last))};
+const video=u=>{try{const x=new URL(u),h=x.hostname.replace(/^(www|m)\./,"");let id=h==="youtu.be"?x.pathname.slice(1):h==="youtube.com"?x.searchParams.get("v")||/^\/(?:live|shorts|embed)\/([\w-]+)/.exec(x.pathname)?.[1]:"";if(/^[\w-]{11}$/.test(id||""))return{src:"https://www.youtube-nocookie.com/embed/"+id,img:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`};const v=h==="vimeo.com"&&/^\/(\d+)(?:\/(\w+))?/.exec(x.pathname);if(v)return{src:`https://player.vimeo.com/video/${v[1]}${v[2]?"?h="+v[2]:""}`}}catch{}return null};
 /* HUBで書いたMarkdownの、よく使う形だけを表示する。先に全部を無害化してから組み立てる */
-const inline=t=>esc(t.replace(/\\([\\`*_{}\[\]()#+.!|~<>-])/g,"$1")).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,(m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
-const rich=t=>{let h="",l="";const end=()=>{if(l){h+=`</${l}>`;l=""}};for(const x of String(t).split("\n")){let m;if(m=/^#{1,6}\s+(.+)/.exec(x)){end();h+=`<h3>${inline(m[1])}</h3>`}else if(m=/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(.+)/.exec(x)){if(l!=="ul"){end();l="ul";h+="<ul>"}h+=`<li>${inline(m[1])}</li>`}else if(m=/^\s*\d+[.)]\s+(.+)/.exec(x)){if(l!=="ol"){end();l="ol";h+="<ol>"}h+=`<li>${inline(m[1])}</li>`}else if(x.trim()){end();h+=`<p>${inline(x)}</p>`}else end()}end();return h};
-const of=k=>posts.filter(p=>p.kind===k);
-const coming=()=>of("event").filter(p=>p.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-const newest=k=>of(k).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-const fresh=k=>posts.filter(p=>(!k||p.kind===k)&&p.kind!=="qa"&&!seen.has(p.id)&&!(p.kind==="event"&&p.date<today()));
-const THEME=p=>p.theme?.trim()||"そのほか";
-const when=p=>`${md(p.date)}（${wd(p.date)}）${p.time||""}`;
-let opened=new Set();
-const item=(p,tag)=>`<details class="it" data-id="${esc(p.id)}" ${opened.has(p.id)?"open":""}><summary><span><b>${esc(p.title)}</b><small>${esc([tag&&KIND[p.kind],p.kind==="event"?when(p):p.kind==="doc"?THEME(p):p.kind==="notice"?md(p.date):"",boss()?(p.audience?.length?"限定："+p.audience.map(e=>label(person(e))).join("、"):""):p.only?"あなた宛て":""].filter(Boolean).join("・"))}</small></span>${p.kind!=="qa"&&!seen.has(p.id)?'<span class="new">未読</span>':""}</summary><div>${p.place?`<p class="sub">場所：${esc(p.place)}</p>`:""}${p.body?`<div class="body">${rich(p.body)}</div>`:p.url||p.place?"":'<p class="sub">本文はありません。</p>'}${p.url?`<div class="row">${link(p.url,p.kind==="event"?"申し込む":"資料を開く")}</div>`:""}</div></details>`;
-const list=(a,none,tag)=>a.map(p=>item(p,tag)).join("")||`<p class="sub">${none}</p>`;
-const day=p=>`<div class="day"><span>${part(p.date)[1]}月<b>${part(p.date)[2]}</b>${wd(p.date)}</span><div><b>${esc(p.title)}</b><p class="sub">${esc([p.time,p.place].filter(Boolean).join("　"))}</p>${p.url?`<div class="row">${link(p.url,"申し込む").replace("btn main","btn")}</div>`:""}</div></div>`;
-const themes=()=>{const m=new Map();for(const p of newest("doc")){const k=THEME(p);(m.get(k)||m.set(k,[]).get(k)).push(p)}return [...m]};
-const themeCard=([k,a])=>{const n=a.filter(p=>seen.has(p.id)).length,nx=a.find(p=>!seen.has(p.id));return `<button class="theme" data-act="theme" data-v="${esc(k)}"><b>${esc(k)}</b><span class="bar"><i><i style="width:${n/a.length*100}%"></i></i>${n}/${a.length}</span><small>${nx?"次："+esc(nx.title):"すべて読みました"}</small></button>`};
-const page=h=>`<div class="in page"><div class="narrow">${h}</div></div>`;
-const sec=(t,v)=>`<div class="sec"><h2>${t}</h2>${v?`<button data-act="tab" data-v="${v}">すべて見る</button>`:""}</div>`;
+const un=t=>String(t).replace(/\\([\\`*_{}\[\]()#+.!|~<>-])/g,"$1").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&amp;/g,"&");
+const inline=t=>esc(un(t)).replace(/!\[[^\]]*\]\([^)]*\)/g,"").replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,(m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<em>$2</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
+const rich=t=>{let h="",l="",tb=[],pre=null;const end=()=>{if(l){h+=`</${l}>`;l=""}if(tb.length){const c=tb.map(x=>x.trim().replace(/^\||\|$/g,"").split("|").map(y=>y.trim())).filter(r=>!r.every(y=>/^:?-+:?$/.test(y)));if(c.length)h+=`<div class="tb"><table><thead><tr>${c[0].map(y=>`<th>${inline(y)}</th>`).join("")}</tr></thead><tbody>${c.slice(1).map(r=>`<tr>${r.map(y=>`<td>${inline(y)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;tb=[]}},li=(k,x)=>{if(l!==k){end();l=k;h+=`<${k}>`}h+=k==="blockquote"?`<p>${inline(x)}</p>`:`<li>${inline(x)}</li>`};
+ for(const x of String(t||"").split("\n")){let m;if(/^\s*```/.test(x)){if(pre===null){end();pre=[]}else{h+=`<pre>${esc(pre.join("\n"))}</pre>`;pre=null}continue}if(pre){pre.push(x);continue}
+  if(/^\s*\|.*\|\s*$/.test(x)){if(!tb.length)end();tb.push(x);continue}if(tb.length)end();
+  if(m=/^(#{1,6})\s+(.+)/.exec(x)){end();const n=m[1].length<3?2:3;h+=`<h${n}>${inline(m[2])}</h${n}>`}else if(/^\s*(---+|\*\*\*+)\s*$/.test(x)){end();h+="<hr>"}else if(/^\s*[-*+]\s*$/.test(x))continue;else if(m=/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(.+)/.exec(x))li("ul",m[1]);else if(m=/^\s*\d+[.)]\s+(.+)/.exec(x))li("ol",m[1]);else if(m=/^\s*>\s?(.*)/.exec(x)){if(m[1].trim())li("blockquote",m[1])}else{end();const p=inline(x);if(p.trim())h+=`<p>${p}</p>`}}if(pre)h+=`<pre>${esc(pre.join("\n"))}</pre>`;end();return h};
+const words=p=>un(p.body||"").replace(/!?\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/^[#>\s*+-]+/gm,"").replace(/^\s*\|?[\s:|-]+\|?\s*$/gm,"").replace(/[*`|]/g," ").replace(/\s+/g," ").trim();
+const mins=p=>Math.max(1,Math.round(words(p).length/500));
+/* 表紙：画像を用意しなくても、題名とシリーズから自動で作る */
+const tone=s=>[...String(s)].reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,7)%6;
+const ART={article:'<path d="M200 30h90M200 48h90M200 66h64"/>',doc:'<path d="M214 18h52l22 22v66h-74zM266 18v22h22"/>',video:'<circle cx="250" cy="60" r="34"/><path d="M241 45l24 15-24 15z"/>',notice:'<path d="M212 50v22h16l34 20V30l-34 20zM274 46c8 8 8 22 0 30"/>',event:'<path d="M212 30h76v66h-76zM212 48h76M230 20v18M270 20v18"/>',series:'<path d="M204 34h62v72h-62zM216 24h62v72M228 14h62v72"/>'};
+const cover=(p,big)=>{const v=p.kind==="video"&&video(p.url),t=tone(p.theme||p.kind);return `<span class="cover t${t} ${big?"big":""}" aria-hidden="true">${v?.img?`<img src="${v.img}" alt="" loading="lazy">${icon("M8 5l11 7-11 7z").replace("<svg",'<svg class="play"')}`:`<svg class="art" viewBox="0 0 320 180" preserveAspectRatio="xMaxYMin slice">${ART[p.kind]||""}</svg><em>${p.kind==="series"?"シリーズ":esc(p.theme||KIND[p.kind]||"")}</em><strong>${esc(p.title)}</strong>`}${p.count?`<i>${p.count}本</i>`:""}</span>`};
+const to=p=>`#/post/${encodeURIComponent(p.id)}`,whom=p=>admin&&!ui.as&&!demo?(p.audience?.length?"限定："+p.audience.map(e=>label(person(e))).join("、"):""):p.only?"あなた宛て":"";
+const meta=p=>[KIND[p.kind],p.kind==="event"?`${md(p.date)}（${wd(p.date)}）${p.time||""}`:ago(p.date),p.kind==="article"&&"約"+mins(p)+"分",whom(p)].filter(Boolean).map(esc).join("・");
+const isNew=p=>unread(p)&&p.kind!=="qa"&&!(p.kind==="event"&&p.date<today());
+const NEW='<span class="new">未読</span>';
+const card=p=>`<a class="card" href="${to(p)}">${cover(p)}<b>${isNew(p)?NEW:""}${esc(p.title)}</b><small>${meta(p)}</small></a>`;
+const row=p=>`<a class="line" href="${to(p)}"><span><b>${isNew(p)?NEW:""}${esc(p.title)}</b><small>${meta(p)}</small></span>${icon("M9 5l7 7-7 7")}</a>`;
+const bar=(n,a)=>`<span class="bar" role="img" aria-label="${a}本中${n}本を読みました"><i><i style="width:${a?n/a*100:0}%"></i></i>${n}/${a}</span>`;
+const course=s=>`<a class="card" href="#/learn/${encodeURIComponent(s.name)}">${cover({kind:"series",title:s.name,theme:s.name,count:s.l.length})}<b>${esc(s.name)}</b>${bar(s.n,s.l.length)}<small>${s.n===s.l.length?"すべて読みました":"次："+esc((s.l.find(unread)||{}).title)}</small></a>`;
+const cal=p=>{const d=p.date.replace(/-/g,""),nx=()=>{const x=new Date(p.date+"T00:00:00");x.setDate(x.getDate()+1);return iso(x).replace(/-/g,"")};let when=`${d}/${nx()}`;if(/^\d\d:\d\d$/.test(p.time)){const[h,m]=p.time.split(":").map(Number),e=h<23?`${d}T${String(h+1).padStart(2,"0")}${String(m).padStart(2,"0")}00`:`${d}T235900`;when=`${d}T${p.time.replace(":","")}00/${e}`}return "https://calendar.google.com/calendar/render?"+new URLSearchParams({action:"TEMPLATE",text:p.title,dates:when,ctz:"Asia/Tokyo",location:p.place||"",details:p.url||""})};
+const out=(u,t,c="")=>/^https:\/\//.test(u||"")?`<a class="btn ${c}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:"";
+const day=p=>`<div class="day"><span>${part(p.date)[1]}月<b>${part(p.date)[2]}</b>${wd(p.date)}</span><div><a href="${to(p)}"><b>${esc(p.title)}</b></a><small>${esc([p.time,p.place,whom(p)].filter(Boolean).join("・"))}</small></div>${out(p.url,"申し込む")}</div>`;
+const sec=(t,h)=>`<div class="sec"><h2>${t}</h2>${h?`<a href="#/${h}">すべて見る</a>`:""}</div>`;
+const none=t=>`<p class="none">${t}</p>`;
 const views={
- home(){const f=fresh().sort((a,b)=>(a.kind==="event"?0:1)-(b.kind==="event"?0:1)||(a.kind==="event"?a.date.localeCompare(b.date):(b.date||"").localeCompare(a.date||""))),ev=coming(),t=themes();
-  return `<div class="in page"><div class="dash"><div><h1>${f.length?`まだ見ていないものが${f.length}件`:"すべて確認済みです"}</h1>${f.length?`<div style="margin-top:14px">${list(f.slice(0,5),"",1)}</div>`:'<div class="done">新しいお知らせや資料が載ると、ここに出ます。</div>'}
-  ${sec("資料を読み進める",t.length?"doc":"")}${t.length?`<div class="themes">${t.slice(0,4).map(themeCard).join("")}</div>`:'<p class="sub">資料はまだありません。</p>'}</div>
-  <div>${sec("これからの予定","event")}${ev.slice(0,4).map(day).join("")||'<p class="sub">予定が決まり次第、ここに載ります。</p>'}
-  ${sec("お知らせ","notice")}${list(newest("notice").slice(0,4),"お知らせはまだありません。")}</div></div></div>`},
- notice(){return page(`<h1>お知らせ</h1>${list(newest("notice"),"お知らせはまだありません。")}`)},
- event(){const past=of("event").filter(p=>p.date<today()).sort((a,b)=>b.date.localeCompare(a.date)),o=ui.past;return page(`<h1>イベント</h1><div class="chips">${btn("past","これから",o?"":"on",'data-v=""')}${btn("past","終了",o?"on":"",'data-v="1"')}</div>${list(o?past:coming(),o?"終了したイベントはありません。":"予定されているイベントはありません。")}`)},
- doc(){const q=(ui.q||"").trim().toLowerCase(),a=themes().filter(([k])=>!ui.theme||k===ui.theme).map(([k,l])=>[k,l.filter(p=>(p.title+" "+(p.body||"")).toLowerCase().includes(q))]).filter(x=>x[1].length);
-  return page(`<h1>資料</h1><input class="f" id="q" placeholder="資料を検索" aria-label="資料を検索" value="${esc(ui.q||"")}">${themes().length>1?`<div class="chips">${["",...themes().map(x=>x[0])].map(k=>btn("theme",esc(k)||"すべて",(ui.theme||"")===k?"on":"",`data-v="${esc(k)}"`)).join("")}</div>`:""}
-  ${a.map(([k,l])=>`<h2>${esc(k)}　<span class="sub">${l.filter(p=>seen.has(p.id)).length}/${l.length} 既読</span></h2>${list(l,"")}`).join("")||`<p class="sub" style="margin-top:16px">${q?"見つかりませんでした。":"資料はまだありません。"}</p>`}`)},
- qa(){return page(`<h1>よくある質問</h1>${list(of("qa"),"質問はまだありません。")}`)}
+ home(){const l=learn(),ss=series(),on=ss.filter(s=>s.n&&s.n<s.l.length),pick=newest(posts.filter(p=>p.pick&&LEARN.concat("notice").includes(p.kind))).slice(0,5),ev=coming().slice(0,4),no=newest(by("notice")).slice(0,4),n=posts.filter(isNew).length;
+  if(!posts.length)return `<div class="in page"><h1>ホーム</h1><div class="empty"><h2>${admin?"まだ公開した投稿がありません":"準備中です"}</h2><p>${admin?"HUBのResourceで「公開」にした投稿がここに並びます。":"新しい記事や資料が載ると、ここに並びます。"}</p>${admin?'<button class="btn main" data-act="demo">見本で見た目を確かめる</button>':""}</div></div>`;
+  return `<div class="in page"><div class="head"><h1>ホーム</h1>${n?`<a class="count" href="#/new"><b>${n}</b>件の未読</a>`:'<span class="count">すべて読みました</span>'}</div><div class="dash"><div>
+  ${on.length?sec("読みかけのシリーズ","learn")+`<div class="cards">${on.slice(0,3).map(course).join("")}</div>`:""}
+  ${sec("新着",l.length>6?"new":"")}${l.length?`<div class="cards">${l.slice(0,6).map(card).join("")}</div>`:none("記事や資料はまだありません。")}
+  ${ss.length?sec("シリーズで学ぶ","learn")+`<div class="cards">${ss.slice(0,6).map(course).join("")}</div>`:""}</div>
+  <aside>${pick.length?sec("まず読んでほしい")+`<ol class="rank">${pick.map((p,i)=>`<li><a href="${to(p)}"><i>${i+1}</i>${cover(p)}<span><b>${esc(p.title)}</b><small>${unread(p)?"":"読みました"}</small></span></a></li>`).join("")}</ol>`:""}
+  ${sec("直近のイベント","event")}${ev.map(day).join("")||none("予定が決まり次第、ここに載ります。")}
+  ${sec("お知らせ",no.length?"new/notice":"")}${no.map(row).join("")||none("お知らせはまだありません。")}</aside></div></div>`},
+ new(k){const all=newest(by(...LEARN,"notice")),ks=[...new Set(all.map(p=>p.kind))],a=k?all.filter(p=>p.kind===k):all,[f,...r]=a;
+  return `<div class="in page"><h1>新着</h1>${ks.length>1?`<div class="chips">${["",...ks].map(x=>`<a href="#/new${x?"/"+x:""}" ${(k||"")===x?'class="on" aria-current="true"':""}>${KIND[x]||"すべて"}</a>`).join("")}</div>`:""}
+  ${f?`<a class="lead" href="${to(f)}">${cover(f,1)}<span><small>${meta(f)}</small><strong>${isNew(f)?NEW:""}${esc(f.title)}</strong><span class="text">${esc(words({body:String(f.body||"").split("\n").filter(x=>!/^\s*#/.test(x)).join("\n")}).slice(0,110))}</span></span></a><div class="cards wide">${r.map(card).join("")}</div>`:none("まだありません。")}</div>`},
+ learn(name){const ss=series(),s=name&&ss.find(x=>x.name===name),rest=learn().filter(p=>!p.theme?.trim());
+  if(name){if(!s)return lost();const nx=s.l.find(unread);return `<div class="in page"><a class="back" href="#/learn">シリーズ</a><div class="course">${cover({kind:"series",title:s.name,theme:s.name,count:s.l.length},1)}<div><h1>${esc(s.name)}</h1>${bar(s.n,s.l.length)}${nx?`<a class="btn main" href="${to(nx)}">${s.n?"続きから読む":"最初から読む"}</a>`:"<p class=\"sub\">すべて読みました</p>"}</div></div><ol class="steps">${s.l.map((p,i)=>`<li><a href="${to(p)}"><i class="${unread(p)?"":"ok"}">${unread(p)?i+1:icon("M5 12l5 5L19 7")}</i><span><b>${esc(p.title)}</b><small>${meta(p)}</small></span></a></li>`).join("")}</ol></div>`}
+  return `<div class="in page"><h1>シリーズ</h1>${ss.length?`<div class="cards wide">${ss.map(course).join("")}</div>`:none("シリーズはまだありません。")}${rest.length?sec("そのほかの記事・資料")+`<div class="cards wide">${rest.map(card).join("")}</div>`:""}</div>`},
+ event(v){const past=by("event").filter(p=>p.date<today()).sort((a,b)=>b.date.localeCompare(a.date)),o=v==="past",a=o?past:coming();return `<div class="in page narrow"><h1>イベント</h1><div class="chips"><a href="#/event" ${o?"":'class="on"'}>これから</a><a href="#/event/past" ${o?'class="on"':""}>終了</a></div>${a.map(day).join("")||none(o?"終了したイベントはありません。":"予定されているイベントはありません。")}</div>`},
+ qa(){return `<div class="in page narrow"><h1>よくある質問</h1>${by("qa").map(p=>`<details class="q"><summary>${esc(p.title)}</summary><div class="body">${rich(p.body)}</div></details>`).join("")||none("質問はまだありません。")}</div>`},
+ saved(){const a=newest(posts.filter(p=>saved.has(p.id)));return `<div class="in page"><h1>あとで読む</h1>${a.length?`<div class="cards wide">${a.map(card).join("")}</div>`:none("記事の「あとで読む」を押すと、ここに並びます。")}</div>`},
+ search(){return `<div class="in page narrow"><h1>検索</h1><input class="f" id="q" type="search" placeholder="記事・資料・イベントを検索" aria-label="検索" value="${esc(ui.q)}"><div id="hits">${hits()}</div></div>`},
+ post(id){const p=posts.find(x=>x.id===id);if(!p)return lost();const v=p.kind==="video"&&video(p.url),s=p.theme&&LEARN.includes(p.kind)&&series().find(x=>x.name===p.theme.trim()),i=s?s.l.findIndex(x=>x.id===p.id):-1,nx=s&&s.l[i+1],more=(s?[]:learn().filter(x=>x.id!==p.id)).slice(0,3),ev=p.kind==="event";
+  return `<article class="in page read"><a class="back" href="${s?"#/learn/"+encodeURIComponent(s.name):ev?"#/event":p.kind==="qa"?"#/qa":"#/new"}">${s?esc(s.name)+"　"+(i+1)+"/"+s.l.length:ev?"イベント":p.kind==="qa"?"よくある質問":"新着"}</a><h1>${esc(p.title)}</h1><div class="by"><small>${meta(p)}</small>${p.kind==="qa"?"":`<button class="keep ${saved.has(p.id)?"on":""}" data-act="keep" data-id="${esc(p.id)}" aria-pressed="${saved.has(p.id)}">${icon(MARK)}<span>${saved.has(p.id)?"保存しました":"あとで読む"}</span></button>`}</div>
+  ${v?`<div class="film"><iframe src="${v.src}" title="${esc(p.title)}" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`:""}
+  ${ev?`<dl class="facts"><dt>日時</dt><dd>${md(p.date)}（${wd(p.date)}）${esc(p.time)}</dd>${p.place?`<dt>場所</dt><dd>${esc(p.place)}</dd>`:""}</dl>`:""}
+  ${p.body?`<div class="body">${rich(p.body)}</div>`:p.url?"":none("本文はありません。")}
+  <div class="row">${v?"":out(p.url,ev?"申し込む":p.kind==="video"?"動画を開く":"資料を開く","main")}${ev&&p.date>=today()?out(cal(p),"カレンダーに登録"):""}</div>
+  ${nx?`<a class="nextup" href="${to(nx)}">${cover(nx)}<span><small>次に読む</small><b>${esc(nx.title)}</b></span>${icon("M9 5l7 7-7 7")}</a>`:s?`<p class="none">「${esc(s.name)}」はここまでです。</p>`:""}${more.length&&!ev&&p.kind!=="qa"?sec("ほかの新着")+`<div class="cards">${more.map(card).join("")}</div>`:""}</article>`}
 };
+const lost=()=>`<div class="in page"><h1>見つかりませんでした</h1><p class="sub">取り下げられたか、宛先が変わった可能性があります。</p><div class="row"><a class="btn" href="#/">ホームに戻る</a></div></div>`;
+const hits=()=>{const w=ui.q.trim().toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return"";const a=newest(posts.filter(p=>{const t=[p.title,p.theme,p.place,words(p)].join(" ").toLowerCase();return w.every(x=>t.includes(x))}));return a.map(row).join("")||none("見つかりませんでした。")};
+const at=()=>{let r=[];try{r=location.hash.replace(/^#\/?/,"").split("/").map(decodeURIComponent)}catch{}return[r[0]&&Object.hasOwn(views,r[0])?r[0]:"home",r.slice(1).join("/")]};
 function render(){
- $("#admin").innerHTML=admin?`<div class="admin"><div class="in"><span>${ui.as?esc(ui.asName)+"さんの見え方":"管理者として全件を表示中"}</span><span class="acts"><select id="as" aria-label="見え方を確かめる"><option value="">全件</option>${people.filter(p=>p.active).map(p=>`<option value="${esc(p.email)}" ${p.email===ui.as?"selected":""}>${esc(label(p))}</option>`).join("")}</select><a href="${HUB}" target="_blank" rel="noopener">HUBで編集</a></span></div></div>`:"";
- $("#nav").innerHTML=TABS.map(([k,t,d])=>`<button class="${ui.view===k?"on":""} ${(k==="event"||k==="doc")&&ready&&fresh(k).length?"dot":""}" ${ui.view===k?'aria-current="page"':""} data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join("");
- if(ready)$("#main").innerHTML=views[ui.view]()+`<div class="in who"><span>${esc(me.email)}</span><a href="/cdn-cgi/access/logout">ログアウト</a></div>`;
+ const[v,x]=at(),cur=v==="home"?"":v==="post"?"":v;
+ $("#admin").innerHTML=admin?`<div class="in"><span>${demo?"見本を表示中（社長には見えません）":ui.as?esc(ui.asName)+"さんの見え方":"管理者として全件を表示中"}</span><span class="acts">${demo?'<button data-act="demo">見本を閉じる</button>':`<select id="as" aria-label="見え方を確かめる"><option value="">全件</option>${people.filter(p=>p.active).map(p=>`<option value="${esc(p.email)}" ${p.email===ui.as?"selected":""}>${esc(label(p))}</option>`).join("")}</select><button data-act="demo">見本</button><a href="${HUB}" target="_blank" rel="noopener">HUBで編集</a>`}</span></div>`:"";
+ const dot={new:by(...LEARN,"notice").some(isNew),event:coming().some(isNew)};
+ $("#top").innerHTML=`<div class="in"><a class="logo" href="#/">Resource</a><nav aria-label="メニュー">${TABS.map(([k,t,d])=>`<a href="#/${k}" class="${v!=="post"&&cur===k?"on":""} ${dot[k]?"dot":""}" ${v!=="post"&&cur===k?'aria-current="page"':""}>${icon(d)}<span>${t}</span></a>`).join("")}</nav><span class="tools"><a href="#/search" aria-label="検索">${icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4")}</a><a href="#/saved" aria-label="あとで読む">${icon(MARK)}</a></span></div>`;
+ if(!ready)return;
+ $("#main").innerHTML=views[v](x)+`<footer class="in"><span>${esc(me.email)}</span><a href="/cdn-cgi/access/logout">ログアウト</a></footer>`;
+ document.title=(v==="post"&&posts.find(p=>p.id===x)?.title||{new:"新着",learn:x||"シリーズ",event:"イベント",qa:"よくある質問",saved:"あとで読む",search:"検索"}[v]||"")+(v==="home"?"Resource":" | Resource");
 }
-const go=v=>{ui.view=v;ui.theme="";ui.q="";ui.past="";opened.clear();render();scrollTo(0,0)};
+/* 開いたら既読。サーバーに残るので、別の端末でも同じ表示になる */
+function mark(){const[v,x]=at();if(v!=="post"||!posts.some(p=>p.id===x)||seen.has(x))return;seen.add(x);if(!ui.as&&!demo)call("seen",{id:x}).catch(()=>{})}
+function go(){render();if(!ready)return;mark();scrollTo(0,0);if(at()[0]==="search")$("#q")?.focus();else $("#main").focus({preventScroll:true})}
 async function call(p,d){const r=await fetch("/api/"+p,d?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}:{});if(r.redirected||!(r.headers.get("Content-Type")||"").includes("json"))throw new Error("ログインの期限が切れました。ページを開き直してください");const v=await r.json();if(!r.ok)throw new Error(v.error||"保存できませんでした");return v}
-async function load(){const s=await call("state"+(ui.as?"?as="+encodeURIComponent(ui.as):""));me=s.me;admin=me.admin;people=s.people;if(ui.as)ui.asName=label(person(ui.as));posts=s.posts;seen=new Set(s.seen);ready=true;render()}
-async function act(el){
- const a=el.dataset.act;
- if(a==="tab")return go(el.dataset.v);
- if(a==="theme"){ui.view="doc";ui.theme=el.dataset.v;ui.q="";render();return scrollTo(0,0)}
- if(a==="past"){ui.past=el.dataset.v;return render()}
+async function load(){const s=await call("state"+(ui.as?"?as="+encodeURIComponent(ui.as):""));me=s.me;admin=me.admin;people=s.people;if(ui.as)ui.asName=label(person(ui.as));posts=s.posts;seen=new Set(s.seen);saved=new Set(s.saved||[]);ready=true;go()}
+/* 見本：管理者が見た目を確かめるためのもの。保存も送信もしない */
+function sample(){const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return iso(x)},b="ここに本文が入ります。\n\n## 要点\n\n- 結論を先に書く\n- 数字の根拠を残す\n- 次にやることを1つに絞る\n\n## 使い方\n\n1. 自社の状況に置き換える\n2. 迷った点を担当者に聞く\n\n> 引用はこのように表示されます。\n\n**見本の文章です。**実際の助言ではありません。",P=(id,kind,title,theme,n,x={})=>({id,kind,title:title,theme,date:d(n),time:"",place:"",url:"",body:b,pick:0,only:false,...x});
+ return[P("s1","article","最初の10人を採用する前に決めること","採用の型",-1,{pick:1}),P("s2","article","面接で確かめる3つのこと","採用の型",-8),P("s3","doc","求人票のひな型","採用の型",-15,{url:"https://example.com/"}),P("s4","article","資金調達の準備は何か月前から始めるか","資金調達の基本",-3,{pick:1}),P("s5","doc","投資家に渡す資料のチェックリスト","資金調達の基本",-10,{url:"https://example.com/",pick:1}),P("s6","video","事業計画の数字の置き方","資金調達の基本",-20,{url:"https://example.com/"}),P("s7","article","値上げを伝えるときの順番","売上をつくる",-5),P("s8","doc","商談の振り返りシート","売上をつくる",-12,{url:"https://example.com/"}),P("s9","notice","年末年始の連絡について","",0),P("s10","notice","月次報告の提出先が変わります","",-6,{only:true}),P("s11","event","社長どうしの勉強会","",12,{time:"19:00",place:"オンライン",url:"https://example.com/"}),P("s12","event","採用相談の時間","",20,{time:"10:00",place:"都内"}),P("s13","qa","急ぎの相談はどこにすればよいですか","",-30,{body:"担当者に直接ご連絡ください。（見本）"})]}
+async function act(el){const a=el.dataset.act;
+ if(a==="demo"){demo=!demo;ui.as="";if(demo){posts=sample();seen=new Set(["s3","s2","s6","s10"]);saved=new Set(["s5"]);if(location.hash.length>2)location.hash="#/";else go()}else{if(location.hash.length>2)history.replaceState(null,"","#/");await load()}return}
+ if(a==="keep"){const id=el.dataset.id,on=!saved.has(id);if(ui.as)return say("この人の見え方を確かめているあいだは保存しません");on?saved.add(id):saved.delete(id);render();$(".keep")?.focus({preventScroll:true});if(!demo)try{await call("save",{id,on})}catch(x){on?saved.delete(id):saved.add(id);render();throw x}}
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(el)act(el).catch(x=>say(x.message))});
-/* 開いたら既読にする。並びが急に変わらないよう、表示の更新は印だけ */
-document.addEventListener("toggle",e=>{const d=e.target,id=d.dataset?.id;if(!id)return;d.open?opened.add(id):opened.delete(id);if(d.open){mark(id);d.querySelector(".new")?.remove()}},true);
-document.addEventListener("input",e=>{const t=e.target;if(t.id==="q"){ui.q=t.value;if(e.isComposing)return;const n=t.selectionStart;render();const x=$("#q");x.focus();x.setSelectionRange(n,n);return}});
-document.addEventListener("change",e=>{if(e.target.id!=="as")return;const v=e.target.value;ui.as=v;ui.asName=v?label(person(v)):"";opened.clear();load().catch(x=>say(x.message))});
+document.addEventListener("input",e=>{if(e.target.id==="q"){ui.q=e.target.value;$("#hits").innerHTML=hits()}});
+document.addEventListener("change",e=>{if(e.target.id!=="as")return;const v=e.target.value;ui.as=v;ui.asName=v?label(person(v)):"";load().catch(x=>say(x.message))});
+addEventListener("hashchange",go);
 {const v=new URLSearchParams(location.search).get("as");if(v){ui.as=v;ui.asName=v}}
 render();load().catch(x=>{$("#main").innerHTML=`<div class="in page"><h1>読み込めませんでした</h1><p>${esc(x.message)}</p></div>`});

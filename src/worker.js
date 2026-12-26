@@ -6,10 +6,10 @@ import html from "./index.html";
 import css from "./style.css";
 import client from "./client.txt";
 
-const KINDS = ["notice", "event", "doc", "qa"];
+const KINDS = ["article", "doc", "video", "notice", "event", "qa"];
 const HEAD = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow",
 };
 const send = (body, type, status = 200) => new Response(body, { status, headers: { ...HEAD, "Content-Type": type + "; charset=utf-8" } });
@@ -24,22 +24,30 @@ const text = (v, max) => { const s = typeof v === "string" ? v.trim() : ""; if (
 const list = (s) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } };
 
 let ready = null;
-const setup = (db) => (ready ||= db.batch([
-  db.prepare("CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, last_seen TEXT NOT NULL DEFAULT '')"),
-  db.prepare("CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '', time TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', theme TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'draft', updated_at TEXT NOT NULL DEFAULT '')"),
-  db.prepare("CREATE TABLE IF NOT EXISTS seen (email TEXT NOT NULL, post_id TEXT NOT NULL, PRIMARY KEY (email, post_id))"),
-]).catch((e) => { ready = null; throw e; }));
+const setup = (db) => (ready ||= create(db).catch((e) => { ready = null; throw e; }));
+async function create(db) {
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, last_seen TEXT NOT NULL DEFAULT '')"),
+    db.prepare("CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '', time TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', theme TEXT NOT NULL DEFAULT '', audience TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'draft', updated_at TEXT NOT NULL DEFAULT '')"),
+    db.prepare("CREATE TABLE IF NOT EXISTS seen (email TEXT NOT NULL, post_id TEXT NOT NULL, PRIMARY KEY (email, post_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS saved (email TEXT NOT NULL, post_id TEXT NOT NULL, PRIMARY KEY (email, post_id))"),
+  ]);
+  /* 後から足した列。同時に2回走っても困らないようにする */
+  const { results } = await db.prepare("PRAGMA table_info(posts)").all();
+  if (!results.some((c) => c.name === "pick")) try { await db.prepare("ALTER TABLE posts ADD COLUMN pick INTEGER NOT NULL DEFAULT 0").run(); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }
+}
 
 /* その人に見せてよい投稿だけ。宛先そのものは参加者に返さない */
 async function visible(db, email) {
   const { results } = await db.prepare("SELECT * FROM posts WHERE status = 'public'").all();
   return results.filter((p) => { const a = list(p.audience); return !a.length || a.includes(email); }).map(({ audience, status, updated_at, ...p }) => ({ ...p, only: list(audience).length > 0 }));
 }
+const savedBy = async (db, email) => (await db.prepare("SELECT post_id FROM saved WHERE email = ?").bind(email).all()).results.map((r) => r.post_id);
 const seenBy = async (db, email) => (await db.prepare("SELECT post_id FROM seen WHERE email = ?").bind(email).all()).results.map((r) => r.post_id);
 
 /* HUB から届いた1件を確かめる。known は宛先に使えるメール */
 function readPost(d, known) {
-  const p = { id: text(d.id, 40), kind: d.kind, title: text(d.title, 200), body: text(d.body, 20000), date: text(d.date, 10), time: text(d.time, 5), place: text(d.place, 200), url: text(d.url, 1000), theme: text(d.theme, 60) };
+  const p = { id: text(d.id, 40), kind: d.kind, title: text(d.title, 200), body: text(d.body, 100000), date: text(d.date, 10), time: text(d.time, 5), place: text(d.place, 200), url: text(d.url, 1000), theme: text(d.theme, 60) };
   const no = (m) => { throw new Bad(`「${p.title || "無題"}」：${m}`); };
   if (!/^[\w-]{4,40}$/.test(p.id)) no("番号がありません");
   if (!KINDS.includes(p.kind)) no("種類を確認してください");
@@ -53,7 +61,7 @@ function readPost(d, known) {
   if (d.everyone !== true && !to.length) no("宛先がありません");
   if (d.everyone === true && to.length) no("宛先が「全員」と個人の両方になっています");
   if (to.some((e) => !known.has(e))) no("参加者に登録されていない宛先があります");
-  return { ...p, audience: JSON.stringify(to) };
+  return { ...p, pick: d.pick === true ? 1 : 0, audience: JSON.stringify(to) };
 }
 
 /* HUB からの読み書き。他のサイトからは受け付けない */
@@ -70,8 +78,8 @@ async function hub(req, env, path) {
   const posts = arr(d.posts, 500).map((p) => readPost(p || {}, known)), remove = arr(d.remove, 500).map((x) => text(x, 40)), q = [];
   /* 全部できるか、何も変えないかのどちらか */
   if (people.length) q.push(db.prepare("INSERT INTO people (email, name, company, active) SELECT value->>'email', value->>'name', value->>'company', value->>'active' FROM json_each(?) WHERE true ON CONFLICT(email) DO UPDATE SET name=excluded.name, company=excluded.company, active=excluded.active").bind(JSON.stringify(people)));
-  if (posts.length) q.push(db.prepare("INSERT INTO posts (id, kind, title, body, date, time, place, url, theme, audience, status, updated_at) SELECT value->>'id', value->>'kind', value->>'title', value->>'body', value->>'date', value->>'time', value->>'place', value->>'url', value->>'theme', value->>'audience', 'public', ? FROM json_each(?) WHERE true ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, body=excluded.body, date=excluded.date, time=excluded.time, place=excluded.place, url=excluded.url, theme=excluded.theme, audience=excluded.audience, status=excluded.status, updated_at=excluded.updated_at").bind(new Date().toISOString(), JSON.stringify(posts)));
-  if (remove.length) { const ids = JSON.stringify(remove); q.push(db.prepare("DELETE FROM posts WHERE id IN (SELECT value FROM json_each(?))").bind(ids), db.prepare("DELETE FROM seen WHERE post_id IN (SELECT value FROM json_each(?))").bind(ids)); }
+  if (posts.length) q.push(db.prepare("INSERT INTO posts (id, kind, title, body, date, time, place, url, theme, pick, audience, status, updated_at) SELECT value->>'id', value->>'kind', value->>'title', value->>'body', value->>'date', value->>'time', value->>'place', value->>'url', value->>'theme', value->>'pick', value->>'audience', 'public', ? FROM json_each(?) WHERE true ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, body=excluded.body, date=excluded.date, time=excluded.time, place=excluded.place, url=excluded.url, theme=excluded.theme, pick=excluded.pick, audience=excluded.audience, status=excluded.status, updated_at=excluded.updated_at").bind(new Date().toISOString(), JSON.stringify(posts)));
+  if (remove.length) { const ids = JSON.stringify(remove); q.push(db.prepare("DELETE FROM posts WHERE id IN (SELECT value FROM json_each(?))").bind(ids), ...["seen", "saved"].map((t) => db.prepare(`DELETE FROM ${t} WHERE post_id IN (SELECT value FROM json_each(?))`).bind(ids))); }
   if (q.length) await db.batch(q);
   return json({ ok: true, posts: posts.length, people: people.length, removed: remove.length });
 }
@@ -86,22 +94,23 @@ async function api(req, env, path, me) {
     const as = url.searchParams.get("as");
     if (as && !me.admin) return json({ error: "権限がありません" }, 403);
     if (me.admin && !as) {
-      const [posts, people, seen] = await Promise.all([db.prepare("SELECT * FROM posts WHERE status = 'public'").all(), db.prepare("SELECT * FROM people ORDER BY company, name").all(), seenBy(db, me.email)]);
-      return json({ me, posts: posts.results.map((p) => ({ ...p, audience: list(p.audience) })), people: people.results, seen });
+      const [posts, people, seen, saved] = await Promise.all([db.prepare("SELECT * FROM posts WHERE status = 'public'").all(), db.prepare("SELECT * FROM people ORDER BY company, name").all(), seenBy(db, me.email), savedBy(db, me.email)]);
+      return json({ me, posts: posts.results.map((p) => ({ ...p, audience: list(p.audience) })), people: people.results, seen, saved });
     }
     const who = as ? mail(as) : me.email;
     const people = me.admin ? (await db.prepare("SELECT * FROM people ORDER BY company, name").all()).results : [];
-    return json({ me: { ...me, as: as ? who : "" }, posts: await visible(db, who), people, seen: await seenBy(db, who) });
+    return json({ me: { ...me, as: as ? who : "" }, posts: await visible(db, who), people, seen: await seenBy(db, who), saved: await savedBy(db, who) });
   }
   if (m !== "POST") return json({ error: "見つかりません" }, 404);
   /* 他のサイトからの書き込みを受け付けない */
   if (req.headers.get("Origin") !== url.origin || !(req.headers.get("Content-Type") || "").startsWith("application/json")) return json({ error: "この操作は受け付けられません" }, 403);
   const d = await body(req, 2000);
 
-  if (path === "/api/seen") {
+  if (path === "/api/seen" || path === "/api/save") {
     const id = text(d.id, 40), ok = me.admin ? await db.prepare("SELECT id FROM posts WHERE id = ?").bind(id).first() : (await visible(db, me.email)).some((p) => p.id === id);
     if (!ok) return json({ error: "見つかりません" }, 404);
-    await db.prepare("INSERT OR IGNORE INTO seen (email, post_id) VALUES (?, ?)").bind(me.email, id).run(); return json({ ok: true });
+    const t = path === "/api/save" ? "saved" : "seen", off = t === "saved" && d.on !== true;
+    await db.prepare(off ? "DELETE FROM saved WHERE email = ? AND post_id = ?" : `INSERT OR IGNORE INTO ${t} (email, post_id) VALUES (?, ?)`).bind(me.email, id).run(); return json({ ok: true });
   }
   return json({ error: "見つかりません" }, 404);
 }

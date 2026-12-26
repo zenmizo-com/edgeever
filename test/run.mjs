@@ -23,6 +23,7 @@ if (process.argv[1]?.endsWith("run.mjs")) {
     for (const [n, h] of [["他のサイト", { Origin: "https://evil.example" }], ["送り元なし", { Origin: "" }], ["このページ自身", { Origin: c.u }]]) { const q = await push({ remove: ["p-all"] }, { ...H, ...h }); ok("反映を拒否：" + n, q.s === 403); }
     const e = await fetch(c.u + "/api/hub/state", { headers: { Origin: "https://evil.example" } }); ok("他のサイトには読ませない", e.status === 403 && !e.headers.get("access-control-allow-origin"));
     ok("古い編集の入口は無い", (await c.post("/api/post", { kind: "notice", title: "x" })).s === 404);
+    ok("新しい種類とおすすめ", (await push({ posts: [P("p-art", "記事", { kind: "article", theme: "採用", pick: true }), P("p-vid", "動画", { kind: "video", url: "https://youtu.be/abc" })] })).s === 200 && (await c.state()).posts.find((p) => p.id === "p-art").pick === 1); await push({ remove: ["p-art", "p-vid"] });
     for (const [n, x] of [["宛先なし", { everyone: false, audience: [] }], ["宛先の指定漏れ", { everyone: undefined }], ["未登録の宛先", { everyone: false, audience: ["z@z.example"] }], ["全員と個人の両方", { audience: ["a@a.example"] }], ["危ないURL", { url: "javascript:alert(1)" }], ["日付のないイベント", { kind: "event", date: "" }]]) ok("止める：" + n, (await push({ posts: [P("p-new", "新しい", {}), P("p-bad", "x", x)] })).s === 400);
     ok("1件でも誤りがあれば何も変えない", (await c.state()).posts.length === 2);
     await push({ posts: [P("p-tmp", "取り下げる")] }); await push({ posts: [P("p-all", "全員向け（改）")], remove: ["p-tmp"] }); ok("上書きと取り下げ", (await c.state()).posts.map((p) => p.title).sort().join() === "A社だけ,全員向け（改）");
@@ -32,9 +33,9 @@ if (process.argv[1]?.endsWith("run.mjs")) {
     const s = await c.state(); ok("A社は2件見える", s.posts.length === 2); ok("宛先・参加者は届かない", !JSON.stringify(s).includes("audience") && !JSON.stringify(s).includes("b.example") && !s.people.length);
     ok("他の人の見え方は使えない", (await c.get("/api/state?as=b@b.example")).s === 403);
     ok("社長は反映できない", (await c.post("/api/hub/push", { remove: [ids.all] }, H)).s === 403); ok("社長はHUB用の一覧を読めない", (await fetch(c.u + "/api/hub/state", { headers: { Origin: HUB } })).status === 403);
-    ok("既読", (await c.post("/api/seen", { id: ids.all })).s === 200 && (await c.state()).seen.length === 1); const p = await c.get("/"); ok("画面とCSP", p.s === 200 && p.h.get("content-security-policy").includes("default-src 'none'"));
+    ok("既読", (await c.post("/api/seen", { id: ids.all })).s === 200 && (await c.state()).seen.length === 1); ok("あとで読む", (await c.post("/api/save", { id: ids.all, on: true })).s === 200 && (await c.state()).saved.join() === ids.all && (await c.post("/api/save", { id: ids.all, on: false })).s === 200 && !(await c.state()).saved.length); const p = await c.get("/"); ok("画面とCSP", p.s === 200 && p.h.get("content-security-policy").includes("default-src 'none'"));
   });
-  await as("b@b.example", 8805, async (c) => { const s = await c.state(); ok("B社にA社限定は出ない", s.posts.length === 1 && !JSON.stringify(s).includes("A社だけ")); ok("B社はA社限定を既読にもできない", (await c.post("/api/seen", { id: ids.a })).s === 404); ok("既読は人ごと", s.seen.length === 0); });
+  await as("b@b.example", 8805, async (c) => { const s = await c.state(); ok("B社にA社限定は出ない", s.posts.length === 1 && !JSON.stringify(s).includes("A社だけ")); ok("B社はA社限定を既読にもできない", (await c.post("/api/seen", { id: ids.a })).s === 404); ok("B社はA社限定を保存もできない", (await c.post("/api/save", { id: ids.a, on: true })).s === 404); ok("既読は人ごと", s.seen.length === 0); });
   await as("c@c.example", 8806, async (c) => ok("停止した人は入れない", (await c.get("/api/state")).s === 403 && (await c.get("/")).t.includes("招待が必要です")));
   await as("x@x.example", 8807, async (c) => ok("登録のない人は入れない", (await c.get("/")).s === 403));
   await as("boss@example.com", 8808, async (c) => ok("管理者の設定がなければ誰も管理者にならない", (await c.get("/api/state")).s === 403), "");

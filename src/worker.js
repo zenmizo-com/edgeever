@@ -6,7 +6,7 @@ import html from "./index.html";
 import css from "./style.css";
 import client from "./client.txt";
 
-const KINDS = ["article", "doc", "video", "notice", "event", "qa"];
+const KINDS = ["article", "doc", "video", "notice", "event", "qa", "guide"];
 const HEAD = {
   "Cache-Control": "no-store",
   "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -34,7 +34,7 @@ async function create(db) {
   ]);
   /* 後から足した列。同時に2回走っても困らないようにする */
   const { results } = await db.prepare("PRAGMA table_info(posts)").all();
-  if (!results.some((c) => c.name === "pick")) try { await db.prepare("ALTER TABLE posts ADD COLUMN pick INTEGER NOT NULL DEFAULT 0").run(); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }
+  for (const [k, t] of [["pick", "INTEGER NOT NULL DEFAULT 0"], ["path", "TEXT NOT NULL DEFAULT '[]'"], ["ord", "TEXT NOT NULL DEFAULT ''"]]) if (!results.some((c) => c.name === k)) try { await db.prepare(`ALTER TABLE posts ADD COLUMN ${k} ${t}`).run(); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }
 }
 
 /* その人に見せてよい投稿だけ。宛先そのものは参加者に返さない */
@@ -55,13 +55,17 @@ function readPost(d, known) {
   if (p.date && !/^\d{4}-\d\d-\d\d$/.test(p.date)) no("日付を確認してください");
   if (p.time && !/^\d\d:\d\d$/.test(p.time)) no("時刻を確認してください");
   if (p.url) { let u; try { u = new URL(p.url); } catch {} if (u?.protocol !== "https:") no("URLはhttps://から入れてください"); }
+  /* ガイドの階層：本の名前は theme、章の名前は path、並び順は ord */
+  const path = (Array.isArray(d.path) ? d.path : []).map((x) => text(x, 100)).filter(Boolean), ord = text(d.ord, 60);
+  if (path.length > 6 || (p.kind !== "guide" && path.length)) no("階層が深すぎます");
+  if (p.kind === "guide" && !p.theme) no("どのガイドのページかがありません");
   if (p.kind === "event" && !p.date) no("開催日を入れてください");
   /* 限定のはずが全員に見える事故を防ぐ：「全員」と明示されていない限り、宛先が必要 */
   const to = [...new Set((Array.isArray(d.audience) ? d.audience : []).map(mail))];
   if (d.everyone !== true && !to.length) no("宛先がありません");
   if (d.everyone === true && to.length) no("宛先が「全員」と個人の両方になっています");
   if (to.some((e) => !known.has(e))) no("参加者に登録されていない宛先があります");
-  return { ...p, pick: d.pick === true ? 1 : 0, audience: JSON.stringify(to) };
+  return { ...p, path: JSON.stringify(path), ord, pick: d.pick === true ? 1 : 0, audience: JSON.stringify(to) };
 }
 
 /* HUB からの読み書き。他のサイトからは受け付けない */
@@ -78,7 +82,7 @@ async function hub(req, env, path) {
   const posts = arr(d.posts, 500).map((p) => readPost(p || {}, known)), remove = arr(d.remove, 500).map((x) => text(x, 40)), q = [];
   /* 全部できるか、何も変えないかのどちらか */
   if (people.length) q.push(db.prepare("INSERT INTO people (email, name, company, active) SELECT value->>'email', value->>'name', value->>'company', value->>'active' FROM json_each(?) WHERE true ON CONFLICT(email) DO UPDATE SET name=excluded.name, company=excluded.company, active=excluded.active").bind(JSON.stringify(people)));
-  if (posts.length) q.push(db.prepare("INSERT INTO posts (id, kind, title, body, date, time, place, url, theme, pick, audience, status, updated_at) SELECT value->>'id', value->>'kind', value->>'title', value->>'body', value->>'date', value->>'time', value->>'place', value->>'url', value->>'theme', value->>'pick', value->>'audience', 'public', ? FROM json_each(?) WHERE true ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, body=excluded.body, date=excluded.date, time=excluded.time, place=excluded.place, url=excluded.url, theme=excluded.theme, pick=excluded.pick, audience=excluded.audience, status=excluded.status, updated_at=excluded.updated_at").bind(new Date().toISOString(), JSON.stringify(posts)));
+  if (posts.length) q.push(db.prepare("INSERT INTO posts (id, kind, title, body, date, time, place, url, theme, pick, path, ord, audience, status, updated_at) SELECT value->>'id', value->>'kind', value->>'title', value->>'body', value->>'date', value->>'time', value->>'place', value->>'url', value->>'theme', value->>'pick', value->>'path', value->>'ord', value->>'audience', 'public', ? FROM json_each(?) WHERE true ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, body=excluded.body, date=excluded.date, time=excluded.time, place=excluded.place, url=excluded.url, theme=excluded.theme, pick=excluded.pick, path=excluded.path, ord=excluded.ord, audience=excluded.audience, status=excluded.status, updated_at=excluded.updated_at").bind(new Date().toISOString(), JSON.stringify(posts)));
   if (remove.length) { const ids = JSON.stringify(remove); q.push(db.prepare("DELETE FROM posts WHERE id IN (SELECT value FROM json_each(?))").bind(ids), ...["seen", "saved"].map((t) => db.prepare(`DELETE FROM ${t} WHERE post_id IN (SELECT value FROM json_each(?))`).bind(ids))); }
   if (q.length) await db.batch(q);
   return json({ ok: true, posts: posts.length, people: people.length, removed: remove.length });

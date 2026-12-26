@@ -28,3 +28,4 @@
 @media(max-width:640px){.vc-left span{display:none}.vc-core nav button{padding:0 9px}.vc-core nav{gap:0}}
 .dark .vc-due.late{background:#38231a;color:#f7a072}
 .vc-form .vc-chk [aria-checked=true] span{color:inherit}.vc-chk i,.vc-todo i{display:grid;place-items:center}.vc-core [aria-checked=true]>i::after{content:"";width:5px;height:10px;margin-top:-2px;border:solid hsl(var(--primary-foreground));border-width:0 2px 2px 0;transform:rotate(45deg)}
+.vc-core nav{overflow-x:auto;scrollbar-width:none}.vc-core nav button{flex:none}.vc-next .vc-row{margin:0}

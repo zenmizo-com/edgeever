@@ -1,4 +1,5 @@
-/* 起業家ポータル：ログインは Cloudflare Access（メールに届く確認コード）に任せ、
+/* 正本は HUB（EdgeEver）のノート。ここは HUB から送られた公開分だけを見せる。
+   起業家ポータル：ログインは Cloudflare Access（メールに届く確認コード）に任せ、
    ここでは「登録された人か」「その人宛てか」を毎回サーバー側で確かめる。
    Static Assets を使うと ctx.access が届かないため、画面のファイルもここから返す。 */
 import html from "./index.html";
@@ -36,19 +37,47 @@ async function visible(db, email) {
 }
 const seenBy = async (db, email) => (await db.prepare("SELECT post_id FROM seen WHERE email = ?").bind(email).all()).results.map((r) => r.post_id);
 
-async function readPost(db, d) {
-  if (!KINDS.includes(d.kind)) throw new Bad("種類を選んでください");
-  const p = { id: d.id ? text(d.id, 40) : "p" + crypto.randomUUID().replace(/-/g, "").slice(0, 20), kind: d.kind, title: text(d.title, 200), body: text(d.body, 20000), date: text(d.date, 10), time: text(d.time, 5), place: text(d.place, 200), url: text(d.url, 1000), theme: text(d.theme, 60), status: d.status === "public" ? "public" : "draft" };
-  if (!p.title) throw new Bad("タイトルを入れてください");
-  if (p.date && !/^\d{4}-\d\d-\d\d$/.test(p.date)) throw new Bad("日付を確認してください");
-  if (p.time && !/^\d\d:\d\d$/.test(p.time)) throw new Bad("時刻を確認してください");
-  if (p.url) { let u; try { u = new URL(p.url); } catch {} if (u?.protocol !== "https:") throw new Bad("URLはhttps://から入れてください"); }
-  if (p.kind === "event" && p.status === "public" && !p.date) throw new Bad("開催日を入れてください");
+/* HUB から届いた1件を確かめる。known は宛先に使えるメール */
+function readPost(d, known) {
+  const p = { id: text(d.id, 40), kind: d.kind, title: text(d.title, 200), body: text(d.body, 20000), date: text(d.date, 10), time: text(d.time, 5), place: text(d.place, 200), url: text(d.url, 1000), theme: text(d.theme, 60) };
+  const no = (m) => { throw new Bad(`「${p.title || "無題"}」：${m}`); };
+  if (!/^[\w-]{4,40}$/.test(p.id)) no("番号がありません");
+  if (!KINDS.includes(p.kind)) no("種類を確認してください");
+  if (!p.title) no("タイトルを入れてください");
+  if (p.date && !/^\d{4}-\d\d-\d\d$/.test(p.date)) no("日付を確認してください");
+  if (p.time && !/^\d\d:\d\d$/.test(p.time)) no("時刻を確認してください");
+  if (p.url) { let u; try { u = new URL(p.url); } catch {} if (u?.protocol !== "https:") no("URLはhttps://から入れてください"); }
+  if (p.kind === "event" && !p.date) no("開催日を入れてください");
+  /* 限定のはずが全員に見える事故を防ぐ：「全員」と明示されていない限り、宛先が必要 */
   const to = [...new Set((Array.isArray(d.audience) ? d.audience : []).map(mail))];
-  /* 限定のはずが全員に見える事故を防ぐ：宛先を選ぶと言って1人も選んでいなければ止める */
-  if (d.limited && !to.length) throw new Bad("宛先を1人以上選んでください");
-  if (to.length) { const known = new Set((await db.prepare("SELECT email FROM people").all()).results.map((r) => r.email)); if (to.some((e) => !known.has(e))) throw new Bad("登録されていない宛先があります"); }
-  p.audience = JSON.stringify(to); return p;
+  if (d.everyone !== true && !to.length) no("宛先がありません");
+  if (d.everyone === true && to.length) no("宛先が「全員」と個人の両方になっています");
+  if (to.some((e) => !known.has(e))) no("参加者に登録されていない宛先があります");
+  return { ...p, audience: JSON.stringify(to) };
+}
+
+/* HUB からの読み書き。他のサイトからは受け付けない */
+async function hub(req, env, path) {
+  const db = env.DB;
+  if (req.method === "GET" && path === "/api/hub/state") {
+    const [posts, people] = await Promise.all([db.prepare("SELECT * FROM posts WHERE status = 'public'").all(), db.prepare("SELECT * FROM people").all()]);
+    return json({ posts: posts.results.map(({ status, updated_at, ...p }) => ({ ...p, audience: list(p.audience) })), people: people.results });
+  }
+  if (req.method !== "POST" || path !== "/api/hub/push") return json({ error: "見つかりません" }, 404);
+  const d = await body(req, 900000), arr = (v, n) => { if (v === undefined) return []; if (!Array.isArray(v) || v.length > n) throw new Bad("件数が多すぎます"); return v; };
+  const people = arr(d.people, 500).map((p) => ({ email: mail(p?.email), name: text(p?.name, 100), company: text(p?.company, 100), active: p?.active === true ? 1 : 0 }));
+  const known = new Set([...(await db.prepare("SELECT email FROM people").all()).results.map((r) => r.email), ...people.map((p) => p.email)]);
+  const posts = arr(d.posts, 500).map((p) => readPost(p || {}, known)), remove = arr(d.remove, 500).map((x) => text(x, 40)), q = [];
+  /* 全部できるか、何も変えないかのどちらか */
+  if (people.length) q.push(db.prepare("INSERT INTO people (email, name, company, active) SELECT value->>'email', value->>'name', value->>'company', value->>'active' FROM json_each(?) WHERE true ON CONFLICT(email) DO UPDATE SET name=excluded.name, company=excluded.company, active=excluded.active").bind(JSON.stringify(people)));
+  if (posts.length) q.push(db.prepare("INSERT INTO posts (id, kind, title, body, date, time, place, url, theme, audience, status, updated_at) SELECT value->>'id', value->>'kind', value->>'title', value->>'body', value->>'date', value->>'time', value->>'place', value->>'url', value->>'theme', value->>'audience', 'public', ? FROM json_each(?) WHERE true ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, body=excluded.body, date=excluded.date, time=excluded.time, place=excluded.place, url=excluded.url, theme=excluded.theme, audience=excluded.audience, status=excluded.status, updated_at=excluded.updated_at").bind(new Date().toISOString(), JSON.stringify(posts)));
+  if (remove.length) { const ids = JSON.stringify(remove); q.push(db.prepare("DELETE FROM posts WHERE id IN (SELECT value FROM json_each(?))").bind(ids), db.prepare("DELETE FROM seen WHERE post_id IN (SELECT value FROM json_each(?))").bind(ids)); }
+  if (q.length) await db.batch(q);
+  return json({ ok: true, posts: posts.length, people: people.length, removed: remove.length });
+}
+async function body(req, max) {
+  const raw = await req.text(); if (raw.length > max) throw new Bad("内容が長すぎます");
+  let d; try { d = JSON.parse(raw); } catch {} if (!d || typeof d !== "object") throw new Bad("内容を読み取れませんでした"); return d;
 }
 
 async function api(req, env, path, me) {
@@ -57,36 +86,22 @@ async function api(req, env, path, me) {
     const as = url.searchParams.get("as");
     if (as && !me.admin) return json({ error: "権限がありません" }, 403);
     if (me.admin && !as) {
-      const [posts, people, seen] = await Promise.all([db.prepare("SELECT * FROM posts").all(), db.prepare("SELECT * FROM people ORDER BY company, name").all(), seenBy(db, me.email)]);
+      const [posts, people, seen] = await Promise.all([db.prepare("SELECT * FROM posts WHERE status = 'public'").all(), db.prepare("SELECT * FROM people ORDER BY company, name").all(), seenBy(db, me.email)]);
       return json({ me, posts: posts.results.map((p) => ({ ...p, audience: list(p.audience) })), people: people.results, seen });
     }
     const who = as ? mail(as) : me.email;
-    return json({ me: { ...me, as: as ? who : "" }, posts: await visible(db, who), people: [], seen: await seenBy(db, who) });
+    const people = me.admin ? (await db.prepare("SELECT * FROM people ORDER BY company, name").all()).results : [];
+    return json({ me: { ...me, as: as ? who : "" }, posts: await visible(db, who), people, seen: await seenBy(db, who) });
   }
   if (m !== "POST") return json({ error: "見つかりません" }, 404);
   /* 他のサイトからの書き込みを受け付けない */
   if (req.headers.get("Origin") !== url.origin || !(req.headers.get("Content-Type") || "").startsWith("application/json")) return json({ error: "この操作は受け付けられません" }, 403);
-  const raw = await req.text(); if (raw.length > 100000) throw new Bad("内容が長すぎます");
-  let d; try { d = JSON.parse(raw); } catch { throw new Bad("内容を読み取れませんでした"); } if (!d || typeof d !== "object") throw new Bad("内容を読み取れませんでした");
+  const d = await body(req, 2000);
 
   if (path === "/api/seen") {
     const id = text(d.id, 40), ok = me.admin ? await db.prepare("SELECT id FROM posts WHERE id = ?").bind(id).first() : (await visible(db, me.email)).some((p) => p.id === id);
     if (!ok) return json({ error: "見つかりません" }, 404);
     await db.prepare("INSERT OR IGNORE INTO seen (email, post_id) VALUES (?, ?)").bind(me.email, id).run(); return json({ ok: true });
-  }
-  if (!me.admin) return json({ error: "権限がありません" }, 403);
-  const now = new Date().toISOString();
-  if (path === "/api/post") {
-    const p = await readPost(db, d);
-    await db.prepare("INSERT INTO posts (id, kind, title, body, date, time, place, url, theme, audience, status, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, body=excluded.body, date=excluded.date, time=excluded.time, place=excluded.place, url=excluded.url, theme=excluded.theme, audience=excluded.audience, status=excluded.status, updated_at=excluded.updated_at")
-      .bind(p.id, p.kind, p.title, p.body, p.date, p.time, p.place, p.url, p.theme, p.audience, p.status, now).run();
-    return json({ ok: true, id: p.id });
-  }
-  if (path === "/api/post/delete") { const id = text(d.id, 40); await db.batch([db.prepare("DELETE FROM posts WHERE id = ?").bind(id), db.prepare("DELETE FROM seen WHERE post_id = ?").bind(id)]); return json({ ok: true }); }
-  if (path === "/api/person") {
-    await db.prepare("INSERT INTO people (email, name, company, active) VALUES (?,?,?,?) ON CONFLICT(email) DO UPDATE SET name=excluded.name, company=excluded.company, active=excluded.active")
-      .bind(mail(d.email), text(d.name, 100), text(d.company, 100), d.active === false || d.active === 0 ? 0 : 1).run();
-    return json({ ok: true });
   }
   return json({ error: "見つかりません" }, 404);
 }
@@ -94,6 +109,11 @@ async function api(req, env, path, me) {
 export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname, isApi = path.startsWith("/api/");
+    const from = req.headers.get("Origin"), isHub = path.startsWith("/api/hub/"), trusted = !!env.HUB_ORIGIN && from === env.HUB_ORIGIN;
+    const out = (res) => { if (isHub && trusted) { res.headers.set("Access-Control-Allow-Origin", from); res.headers.set("Access-Control-Allow-Credentials", "true"); } res.headers.set("Vary", "Origin"); return res; };
+    return out(await this.handle(req, env, ctx, path, isApi, isHub, trusted));
+  },
+  async handle(req, env, ctx, path, isApi, isHub, trusted) {
     const deny = (t, x, s) => (isApi ? json({ error: x }, s || 403) : stop(t, x, s));
     try {
       if (path === "/style.css") return send(css, "text/css");
@@ -105,6 +125,7 @@ export default {
       await setup(env.DB);
       const p = await env.DB.prepare("SELECT * FROM people WHERE email = ?").bind(email).first();
       if (!admin && !p?.active) return deny("招待が必要です", `${email} は登録されていません。担当者に連絡してください。`);
+      if (isHub) return !trusted || !admin ? json({ error: "権限がありません" }, 403) : await hub(req, env, path);
       if (isApi) return await api(req, env, path, { email, name: p?.name || "", company: p?.company || "", admin });
       if (req.method !== "GET") return stop("見つかりません", "ページがありません。", 404);
       if (path === "/app.js") return send(client, "text/javascript");

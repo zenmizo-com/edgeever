@@ -8,6 +8,8 @@
   "preview_urls": false,
   // ADMIN_EMAILS は Cloudflare の画面で Secret として登録する。デプロイしても消えない
   "keep_vars": true,
+  // 編集を受け付けるHUBの住所。ここからの操作だけを受け付ける
+  "vars": { "HUB_ORIGIN": "https://edgeever.zenmizo.workers.dev" },
   // database_id を書かないと、最初のデプロイで自動的に作られる
   "d1_databases": [{ "binding": "DB", "database_name": "founder-portal" }],
   "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.css", "**/client.txt"], "fallthrough": false }],

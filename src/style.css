@@ -38,3 +38,4 @@ nav .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));max
 @media(min-width:720px){.dot::after{top:14px;right:4px}}@media(min-width:900px){.dash{grid-template-columns:minmax(0,5fr) minmax(0,3fr)}}
 [hidden]{display:none!important}
 .who{font-size:13px;color:var(--sub);padding-block:28px 8px;display:flex;gap:6px 14px;flex-wrap:wrap}.pick{display:flex;flex-wrap:wrap;gap:6px}.pick .btn{min-height:38px}.pick .on{background:var(--tint);color:var(--acc);border-color:var(--acc)}.off{opacity:.55}select.f{appearance:auto}
+.body p{margin:6px 0}.body h3{margin:14px 0 4px}.body ul,.body ol{margin:6px 0;padding-left:1.4em}.admin .acts{display:flex;gap:14px;align-items:center;flex:none}.admin select{min-height:34px;max-width:42vw;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:4px 8px}

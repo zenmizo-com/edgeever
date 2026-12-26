@@ -1,7 +1,7 @@
 const KIND={notice:"お知らせ",event:"イベント",doc:"資料",qa:"よくある質問"};
 const TABS=[["home","ホーム","M4 11l8-7 8 7v9h-5v-6H9v6H4z"],["event","イベント","M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"],["doc","資料","M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"],["qa","質問","M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"]];
-const EDIT=[["edit","投稿","M12 6v12M6 12h12"],["people","参加者","M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M17 14c2.400 0 4 2 4 5"]];
-let me={},people=[],admin=false,posts=[],drafts=[],ready=false,ui={view:"home",draft:{},as:""},key="",sayT;
+const HUB="https://edgeever.zenmizo.workers.dev/";
+let me={},people=[],admin=false,posts=[],ready=false,ui={view:"home",as:""},sayT;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say=t=>{$("#msg").textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>$("#msg").textContent="",5000)};
@@ -9,7 +9,6 @@ const say=t=>{$("#msg").textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>$("
 let seen=new Set();
 const mark=id=>{if(seen.has(id))return;seen.add(id);if(!ui.as)call("seen",{id}).catch(()=>{})};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const D=k=>ui.draft[k]??"";
 const boss=()=>admin&&!ui.as;
 const person=e=>people.find(p=>p.email===e);const label=p=>p?[p.company,p.name].filter(Boolean).join(" ")||p.email:"不明";
 const part=d=>String(d||"").split("-").map(Number);
@@ -17,7 +16,9 @@ const md=d=>{const p=part(d);return p.length===3?`${p[1]}月${p[2]}日`:""};
 const wd=d=>{const p=part(d);return p.length===3?"日月火水木金土"[new Date(p[0],p[1]-1,p[2]).getDay()]||"":""};
 const btn=(act,t,cls="",x="")=>`<button class="btn ${cls}" data-act="${act}" ${x}>${t}</button>`;
 const link=(u,t)=>/^https:\/\//.test(u||"")?`<a class="btn main" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:"";
-const tools=(p,col)=>boss()?`<div class="row">${btn("load","編集","",`data-id="${esc(p.id)}"`)}${btn("del",key===p.id?"もう一度押すと削除":"削除","del",`data-id="${esc(p.id)}"`)}</div>`:"";
+/* HUBで書いたMarkdownの、よく使う形だけを表示する。先に全部を無害化してから組み立てる */
+const inline=t=>esc(t.replace(/\\([\\`*_{}\[\]()#+.!|~<>-])/g,"$1")).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,(m,a,u)=>`<a href="${u}" target="_blank" rel="noopener">${a}</a>`).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+const rich=t=>{let h="",l="";const end=()=>{if(l){h+=`</${l}>`;l=""}};for(const x of String(t).split("\n")){let m;if(m=/^#{1,6}\s+(.+)/.exec(x)){end();h+=`<h3>${inline(m[1])}</h3>`}else if(m=/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(.+)/.exec(x)){if(l!=="ul"){end();l="ul";h+="<ul>"}h+=`<li>${inline(m[1])}</li>`}else if(m=/^\s*\d+[.)]\s+(.+)/.exec(x)){if(l!=="ol"){end();l="ol";h+="<ol>"}h+=`<li>${inline(m[1])}</li>`}else if(x.trim()){end();h+=`<p>${inline(x)}</p>`}else end()}end();return h};
 const of=k=>posts.filter(p=>p.kind===k);
 const coming=()=>of("event").filter(p=>p.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 const newest=k=>of(k).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
@@ -25,14 +26,13 @@ const fresh=k=>posts.filter(p=>(!k||p.kind===k)&&p.kind!=="qa"&&!seen.has(p.id)&
 const THEME=p=>p.theme?.trim()||"そのほか";
 const when=p=>`${md(p.date)}（${wd(p.date)}）${p.time||""}`;
 let opened=new Set();
-const item=(p,tag)=>`<details class="it" data-id="${esc(p.id)}" ${opened.has(p.id)?"open":""}><summary><span><b>${esc(p.title)}</b><small>${esc([tag&&KIND[p.kind],p.kind==="event"?when(p):p.kind==="doc"?THEME(p):p.kind==="notice"?md(p.date):"",boss()?(p.audience?.length?"限定："+p.audience.map(e=>label(person(e))).join("、"):""):p.only?"あなた宛て":""].filter(Boolean).join("・"))}</small></span>${p.kind!=="qa"&&!seen.has(p.id)?'<span class="new">未読</span>':""}</summary><div>${p.place?`<p class="sub">場所：${esc(p.place)}</p>`:""}${p.body?`<p class="body">${esc(p.body)}</p>`:p.url||p.place?"":'<p class="sub">本文はありません。</p>'}${p.url?`<div class="row">${link(p.url,p.kind==="event"?"申し込む":"資料を開く")}</div>`:""}${tools(p,"posts")}</div></details>`;
+const item=(p,tag)=>`<details class="it" data-id="${esc(p.id)}" ${opened.has(p.id)?"open":""}><summary><span><b>${esc(p.title)}</b><small>${esc([tag&&KIND[p.kind],p.kind==="event"?when(p):p.kind==="doc"?THEME(p):p.kind==="notice"?md(p.date):"",boss()?(p.audience?.length?"限定："+p.audience.map(e=>label(person(e))).join("、"):""):p.only?"あなた宛て":""].filter(Boolean).join("・"))}</small></span>${p.kind!=="qa"&&!seen.has(p.id)?'<span class="new">未読</span>':""}</summary><div>${p.place?`<p class="sub">場所：${esc(p.place)}</p>`:""}${p.body?`<div class="body">${rich(p.body)}</div>`:p.url||p.place?"":'<p class="sub">本文はありません。</p>'}${p.url?`<div class="row">${link(p.url,p.kind==="event"?"申し込む":"資料を開く")}</div>`:""}</div></details>`;
 const list=(a,none,tag)=>a.map(p=>item(p,tag)).join("")||`<p class="sub">${none}</p>`;
 const day=p=>`<div class="day"><span>${part(p.date)[1]}月<b>${part(p.date)[2]}</b>${wd(p.date)}</span><div><b>${esc(p.title)}</b><p class="sub">${esc([p.time,p.place].filter(Boolean).join("　"))}</p>${p.url?`<div class="row">${link(p.url,"申し込む").replace("btn main","btn")}</div>`:""}</div></div>`;
 const themes=()=>{const m=new Map();for(const p of newest("doc")){const k=THEME(p);(m.get(k)||m.set(k,[]).get(k)).push(p)}return [...m]};
 const themeCard=([k,a])=>{const n=a.filter(p=>seen.has(p.id)).length,nx=a.find(p=>!seen.has(p.id));return `<button class="theme" data-act="theme" data-v="${esc(k)}"><b>${esc(k)}</b><span class="bar"><i><i style="width:${n/a.length*100}%"></i></i>${n}/${a.length}</span><small>${nx?"次："+esc(nx.title):"すべて読みました"}</small></button>`};
 const page=h=>`<div class="in page"><div class="narrow">${h}</div></div>`;
 const sec=(t,v)=>`<div class="sec"><h2>${t}</h2>${v?`<button data-act="tab" data-v="${v}">すべて見る</button>`:""}</div>`;
-function field(k,l,type="text"){return `<label for="${k}">${l}</label>`+(type==="area"?`<textarea class="f" id="${k}" data-k="${k}">${esc(D(k))}</textarea>`:`<input class="f" id="${k}" data-k="${k}" type="${type}" value="${esc(D(k))}">`)}
 const views={
  home(){const f=fresh().sort((a,b)=>(a.kind==="event"?0:1)-(b.kind==="event"?0:1)||(a.kind==="event"?a.date.localeCompare(b.date):(b.date||"").localeCompare(a.date||""))),ev=coming(),t=themes();
   return `<div class="in page"><div class="dash"><div><h1>${f.length?`まだ見ていないものが${f.length}件`:"すべて確認済みです"}</h1>${f.length?`<div style="margin-top:14px">${list(f.slice(0,5),"",1)}</div>`:'<div class="done">新しいお知らせや資料が載ると、ここに出ます。</div>'}
@@ -44,52 +44,26 @@ const views={
  doc(){const q=(ui.q||"").trim().toLowerCase(),a=themes().filter(([k])=>!ui.theme||k===ui.theme).map(([k,l])=>[k,l.filter(p=>(p.title+" "+(p.body||"")).toLowerCase().includes(q))]).filter(x=>x[1].length);
   return page(`<h1>資料</h1><input class="f" id="q" placeholder="資料を検索" aria-label="資料を検索" value="${esc(ui.q||"")}">${themes().length>1?`<div class="chips">${["",...themes().map(x=>x[0])].map(k=>btn("theme",esc(k)||"すべて",(ui.theme||"")===k?"on":"",`data-v="${esc(k)}"`)).join("")}</div>`:""}
   ${a.map(([k,l])=>`<h2>${esc(k)}　<span class="sub">${l.filter(p=>seen.has(p.id)).length}/${l.length} 既読</span></h2>${list(l,"")}`).join("")||`<p class="sub" style="margin-top:16px">${q?"見つかりませんでした。":"資料はまだありません。"}</p>`}`)},
- qa(){return page(`<h1>よくある質問</h1>${list(of("qa"),"質問はまだありません。")}`)},
- edit(){const k=D("kind")||"notice";
-  return page(`<h1>${D("id")?"投稿を編集":"投稿する"}</h1><div class="chips">${Object.entries(KIND).map(([v,t])=>btn("kind",t,k===v?"on":"",`data-v="${v}"`)).join("")}</div>
-  ${field("title",k==="qa"?"質問":"タイトル")}${field("body",k==="qa"?"回答":"内容","area")}${k==="event"?field("date","開催日","date")+field("time","開始時刻","time")+field("place","場所"):""}${k==="doc"?field("theme","テーマ（例：資金調達、採用）"):""}${k==="event"||k==="doc"?field("url",k==="event"?"申し込みURL（https://）":"資料のURL（https://）","url"):""}
-  <label>宛先</label><div class="chips">${btn("limit","全員",D("limited")?"":"on",'data-v=""')}${btn("limit","人を選ぶ",D("limited")?"on":"",'data-v="1"')}</div>${D("limited")?`<div class="pick">${people.map(p=>btn("to",esc(label(p)),(D("audience")||[]).includes(p.email)?"on":"",`data-v="${esc(p.email)}" aria-pressed="${(D("audience")||[]).includes(p.email)}"`)).join("")||'<p class="sub">先に「参加者」で登録してください。</p>'}</div>`:""}
-  <div class="row">${btn("publish",D("limited")?"選んだ人に公開":"全員に公開","main")}${btn("draft","下書きに保存")}</div>
-  <h2>下書き ${drafts.length}件</h2><p class="sub">下書きは参加者には見えません。</p>${drafts.map(p=>`<div class="note"><span class="tag">${KIND[p.kind]||""}</span><h3>${esc(p.title)}</h3>${tools(p,"drafts")}</div>`).join("")}`)},
- people(){return page(`<h1>参加者 ${people.filter(p=>p.active).length}人</h1><p class="sub">ここに登録し、Cloudflare Accessの許可リストにも同じメールを足すと、ログインできます。</p>
-  ${field("email","メールアドレス","email")}${field("name","名前")}${field("company","会社名")}<div class="row">${btn("person",D("edit")?"変更を保存":"登録する","main")}</div>
-  <h2>一覧</h2>${people.map(p=>`<div class="note ${p.active?"":"off"}"><h3>${esc(label(p))}</h3><p class="sub">${esc(p.email)}　${p.active?p.last_seen?"最後に開いた日："+md(p.last_seen):"まだ開いていません":"停止中"}</p><div class="row">${btn("editperson","編集","",`data-id="${esc(p.email)}"`)}${btn("as","この人の見え方","",`data-id="${esc(p.email)}"`)}${btn("toggle",p.active?"停止する":"再開する",p.active?"del":"",`data-id="${esc(p.email)}"`)}</div></div>`).join("")||'<p class="sub">まだ登録がありません。</p>'}`)}
+ qa(){return page(`<h1>よくある質問</h1>${list(of("qa"),"質問はまだありません。")}`)}
 };
 function render(){
- if((ui.view==="edit"||ui.view==="people")&&!boss())ui.view="home";
- $("#admin").innerHTML=ui.as?`<div class="admin"><div class="in"><span>${esc(ui.asName)}さんの見え方を確認中</span><button data-act="back">管理に戻る</button></div></div>`:"";
- $("#nav").innerHTML=(boss()?[...TABS,...EDIT]:TABS).map(([k,t,d])=>`<button class="${ui.view===k?"on":""} ${k==="edit"?"add":""} ${(k==="event"||k==="doc")&&ready&&fresh(k).length?"dot":""}" ${ui.view===k?'aria-current="page"':""} data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join("");
+ $("#admin").innerHTML=admin?`<div class="admin"><div class="in"><span>${ui.as?esc(ui.asName)+"さんの見え方":"管理者として全件を表示中"}</span><span class="acts"><select id="as" aria-label="見え方を確かめる"><option value="">全件</option>${people.filter(p=>p.active).map(p=>`<option value="${esc(p.email)}" ${p.email===ui.as?"selected":""}>${esc(label(p))}</option>`).join("")}</select><a href="${HUB}" target="_blank" rel="noopener">HUBで編集</a></span></div></div>`:"";
+ $("#nav").innerHTML=TABS.map(([k,t,d])=>`<button class="${ui.view===k?"on":""} ${(k==="event"||k==="doc")&&ready&&fresh(k).length?"dot":""}" ${ui.view===k?'aria-current="page"':""} data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join("");
  if(ready)$("#main").innerHTML=views[ui.view]()+`<div class="in who"><span>${esc(me.email)}</span><a href="/cdn-cgi/access/logout">ログアウト</a></div>`;
 }
-const go=v=>{ui.view=v;ui.theme="";ui.q="";ui.past="";opened.clear();ui.draft={};key="";render();scrollTo(0,0)};
+const go=v=>{ui.view=v;ui.theme="";ui.q="";ui.past="";opened.clear();render();scrollTo(0,0)};
 async function call(p,d){const r=await fetch("/api/"+p,d?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}:{});if(r.redirected||!(r.headers.get("Content-Type")||"").includes("json"))throw new Error("ログインの期限が切れました。ページを開き直してください");const v=await r.json();if(!r.ok)throw new Error(v.error||"保存できませんでした");return v}
-async function load(){const s=await call("state"+(ui.as?"?as="+encodeURIComponent(ui.as):""));me=s.me;admin=me.admin;if(!ui.as)people=s.people;posts=s.posts.filter(p=>p.status!=="draft");drafts=s.posts.filter(p=>p.status==="draft");seen=new Set(s.seen);ready=true;render()}
-async function save(status){
- const d=ui.draft,kind=d.kind||"notice",ev=kind==="event",to=d.limited?d.audience||[]:[];
- const {id}=await call("post",{id:d.id,kind,status,title:d.title,body:d.body,date:ev?d.date:d.date||today(),time:ev?d.time:"",place:ev?d.place:"",url:ev||kind==="doc"?d.url:"",theme:kind==="doc"?d.theme:"",audience:to,limited:!!d.limited});
- await load();mark(id);if(status==="public"){go(kind);say(to.length?to.length+"人に公開しました":"全員に公開しました")}else{ui.draft={kind};render();say("下書きに保存しました。参加者には見えません")}
-}
+async function load(){const s=await call("state"+(ui.as?"?as="+encodeURIComponent(ui.as):""));me=s.me;admin=me.admin;people=s.people;if(ui.as)ui.asName=label(person(ui.as));posts=s.posts;seen=new Set(s.seen);ready=true;render()}
 async function act(el){
  const a=el.dataset.act;
  if(a==="tab")return go(el.dataset.v);
  if(a==="theme"){ui.view="doc";ui.theme=el.dataset.v;ui.q="";render();return scrollTo(0,0)}
  if(a==="past"){ui.past=el.dataset.v;return render()}
- if(a==="back"){ui.as="";await load();return go("people")}
- if(!boss())return;
- if(a==="kind"){ui.draft.kind=el.dataset.v;return render()}
- if(a==="limit"){ui.draft.limited=!!el.dataset.v;return render()}
- if(a==="to"){const v=el.dataset.v,s=new Set(ui.draft.audience||[]);s.has(v)?s.delete(v):s.add(v);ui.draft.audience=[...s];return render()}
- if(a==="publish"||a==="draft"){el.disabled=true;try{await save(a==="publish"?"public":"draft")}finally{el.disabled=false}return}
- const id=el.dataset.id;
- if(a==="load"){const p=[...posts,...drafts].find(x=>x.id===id);if(!p)return;go("edit");ui.draft={...p,limited:p.audience.length>0};return render()}
- if(a==="del"){if(key!==id){key=id;return render()}key="";await call("post/delete",{id});await load();return say("削除しました")}
- if(a==="person"){const d=ui.draft,o=person(d.email);await call("person",{email:d.email,name:d.name,company:d.company,active:o?!!o.active:true});ui.draft={};await load();return say("保存しました")}
- if(a==="editperson"){ui.draft={...person(id),edit:1};render();return scrollTo(0,0)}
- if(a==="toggle"){const p=person(id);await call("person",{...p,active:!p.active});await load();return say(p.active?"停止しました。すぐに開けなくなります":"再開しました")}
- if(a==="as"){ui.asName=label(person(id));ui.as=id;await load();return go("home")}
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(el)act(el).catch(x=>say(x.message))});
 /* 開いたら既読にする。並びが急に変わらないよう、表示の更新は印だけ */
 document.addEventListener("toggle",e=>{const d=e.target,id=d.dataset?.id;if(!id)return;d.open?opened.add(id):opened.delete(id);if(d.open){mark(id);d.querySelector(".new")?.remove()}},true);
-document.addEventListener("input",e=>{const t=e.target;if(t.id==="q"){ui.q=t.value;if(e.isComposing)return;const n=t.selectionStart;render();const x=$("#q");x.focus();x.setSelectionRange(n,n);return}if(t.dataset.k)ui.draft[t.dataset.k]=t.value});
+document.addEventListener("input",e=>{const t=e.target;if(t.id==="q"){ui.q=t.value;if(e.isComposing)return;const n=t.selectionStart;render();const x=$("#q");x.focus();x.setSelectionRange(n,n);return}});
+document.addEventListener("change",e=>{if(e.target.id!=="as")return;const v=e.target.value;ui.as=v;ui.asName=v?label(person(v)):"";opened.clear();load().catch(x=>say(x.message))});
+{const v=new URLSearchParams(location.search).get("as");if(v){ui.as=v;ui.asName=v}}
 render();load().catch(x=>{$("#main").innerHTML=`<div class="in page"><h1>読み込めませんでした</h1><p>${esc(x.message)}</p></div>`});

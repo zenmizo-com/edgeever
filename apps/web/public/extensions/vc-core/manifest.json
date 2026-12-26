@@ -4,7 +4,7 @@
   "name": "VC台帳",
   "description": "会社、面談、宿題、案件の段階をノートで管理します。",
   "author": "Zen",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "apiVersion": "2",
   "settingsUi": "host",
   "entry": "./main.js",

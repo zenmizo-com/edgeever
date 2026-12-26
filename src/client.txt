@@ -2,7 +2,7 @@ const KIND={article:"記事",doc:"資料",video:"動画",notice:"お知らせ",e
 const LEARN=["article","doc","video"];
 const TABS=[["","ホーム","M4 11l8-7 8 7v9h-5v-6H9v6H4z"],["new","新着","M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"],["learn","シリーズ","M4 5h7v14H4zM13 5h7v14h-7z"],["guide","ガイド","M5 4h10l4 4v12H5zM8 11h8M8 15h5"],["event","イベント","M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"],["qa","質問","M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"]];
 const HUB="https://edgeever.zenmizo.workers.dev/";
-let me={},people=[],admin=false,posts=[],ready=false,demo=false,ui={as:"",q:"",kind:""},seen=new Set(),saved=new Set(),sayT;
+let me={},people=[],admin=false,posts=[],ready=false,ui={as:"",q:"",kind:""},seen=new Set(),saved=new Set(),sayT;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const say=t=>{$("#msg").textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>$("#msg").textContent="",5000)};
@@ -44,7 +44,7 @@ const mins=p=>Math.max(1,Math.round(words(p).length/500));
 const tone=s=>[...String(s)].reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,7)%6;
 const ART={article:'<path d="M200 30h90M200 48h90M200 66h64"/>',doc:'<path d="M214 18h52l22 22v66h-74zM266 18v22h22"/>',video:'<circle cx="250" cy="60" r="34"/><path d="M241 45l24 15-24 15z"/>',notice:'<path d="M212 50v22h16l34 20V30l-34 20zM274 46c8 8 8 22 0 30"/>',event:'<path d="M212 30h76v66h-76zM212 48h76M230 20v18M270 20v18"/>',guide:'<path d="M210 20h64l14 14v74h-78zM226 48h44M226 64h44M226 80h28"/>',series:'<path d="M204 34h62v72h-62zM216 24h62v72M228 14h62v72"/>'};
 const cover=(p,big)=>{const v=p.kind==="video"&&video(p.url),t=tone(p.theme||p.kind);return `<span class="cover t${t} ${big?"big":""}" aria-hidden="true">${v?.img?`<img src="${v.img}" alt="" loading="lazy">${icon("M8 5l11 7-11 7z").replace("<svg",'<svg class="play"')}`:`<svg class="art" viewBox="0 0 320 180" preserveAspectRatio="xMaxYMin slice">${ART[p.kind]||""}</svg><em>${p.kind==="series"?"シリーズ":p.kind==="guide"&&p.theme===p.title?"ガイド":esc(p.theme||KIND[p.kind]||"")}</em><strong>${esc(p.title)}</strong>`}${p.count?`<i>${p.count}本</i>`:""}</span>`};
-const to=p=>`#/${p.kind==="guide"?"guide":"post"}/${encodeURIComponent(p.id)}`,whom=p=>admin&&!ui.as&&!demo?(p.audience?.length?"限定："+p.audience.map(e=>label(person(e))).join("、"):""):p.only?"あなた宛て":"";
+const to=p=>`#/${p.kind==="guide"?"guide":"post"}/${encodeURIComponent(p.id)}`,whom=p=>admin&&!ui.as?(p.audience?.length?"限定："+p.audience.map(e=>label(person(e))).join("、"):""):p.only?"あなた宛て":"";
 const meta=p=>p.kind==="guide"?esc(["ガイド",p.theme,...chapters(p)].join(" / ")):[KIND[p.kind],p.kind==="event"?`${md(p.date)}（${wd(p.date)}）${p.time||""}`:ago(p.date),p.kind==="article"&&"約"+mins(p)+"分",whom(p)].filter(Boolean).map(esc).join("・");
 const isNew=p=>unread(p)&&p.kind!=="qa"&&p.kind!=="guide"&&!(p.kind==="event"&&p.date<today());
 const NEW='<span class="new">未読</span>';
@@ -59,7 +59,7 @@ const sec=(t,h)=>`<div class="sec"><h2>${t}</h2>${h?`<a href="#/${h}">すべて�
 const none=t=>`<p class="none">${t}</p>`;
 const views={
  home(){const l=learn(),gs=guides(),ss=series(),on=ss.filter(s=>s.n&&s.n<s.l.length),pick=newest(posts.filter(p=>p.pick&&LEARN.concat("notice").includes(p.kind))).slice(0,5),ev=coming().slice(0,4),no=newest(by("notice")).slice(0,4),n=posts.filter(isNew).length;
-  if(!posts.length)return `<div class="in page"><h1>ホーム</h1><div class="empty"><h2>${admin?"まだ公開した投稿がありません":"準備中です"}</h2><p>${admin?"HUBのResourceで「公開」にした投稿がここに並びます。":"新しい記事や資料が載ると、ここに並びます。"}</p>${admin?'<button class="btn main" data-act="demo">見本で見た目を確かめる</button>':""}</div></div>`;
+  if(!posts.length)return `<div class="in page"><h1>ホーム</h1><div class="empty"><h2>${admin?"まだ公開した投稿がありません":"準備中です"}</h2><p>${admin?"HUBのResourceで「公開」にした投稿がここに並びます。":"新しい記事や資料が載ると、ここに並びます。"}</p></div></div>`;
   return `<div class="in page"><div class="head"><h1>ホーム</h1>${n?`<a class="count" href="#/new"><b>${n}</b>件の未読</a>`:'<span class="count">すべて読みました</span>'}</div><div class="dash"><div>
   ${on.length?sec("読みかけのシリーズ","learn")+`<div class="cards">${on.slice(0,3).map(course).join("")}</div>`:""}
   ${sec("新着",l.length>6?"new":"")}${l.length?`<div class="cards">${l.slice(0,6).map(card).join("")}</div>`:none("記事や資料はまだありません。")}
@@ -95,7 +95,7 @@ const hits=()=>{const w=ui.q.trim().toLowerCase().split(/\s+/).filter(Boolean);i
 const at=()=>{let r=[];try{r=location.hash.replace(/^#\/?/,"").split("/").map(decodeURIComponent)}catch{}return[r[0]&&Object.hasOwn(views,r[0])?r[0]:"home",r.slice(1).join("/")]};
 function render(){
  const[v,x]=at(),cur=v==="home"?"":v==="post"?"":v;
- $("#admin").innerHTML=admin?`<div class="in"><span>${demo?"見本を表示中（社長には見えません）":ui.as?esc(ui.asName)+"さんの見え方":"管理者として全件を表示中"}</span><span class="acts">${demo?'<button data-act="demo">見本を閉じる</button>':`<select id="as" aria-label="見え方を確かめる"><option value="">全件</option>${people.filter(p=>p.active).map(p=>`<option value="${esc(p.email)}" ${p.email===ui.as?"selected":""}>${esc(label(p))}</option>`).join("")}</select><button data-act="demo">見本</button><a href="${HUB}" target="_blank" rel="noopener">HUBで編集</a>`}</span></div>`:"";
+ $("#admin").innerHTML=admin?`<div class="in"><span>${ui.as?esc(ui.asName)+"さんの見え方":"管理者として全件を表示中"}</span><span class="acts"><select id="as" aria-label="見え方を確かめる"><option value="">全件</option>${people.filter(p=>p.active).map(p=>`<option value="${esc(p.email)}" ${p.email===ui.as?"selected":""}>${esc(label(p))}</option>`).join("")}</select><a href="${HUB}" target="_blank" rel="noopener">HUBで編集</a></span></div>`:"";
  const dot={new:by(...LEARN,"notice").some(isNew),event:coming().some(isNew)};
  $("#top").innerHTML=`<div class="in"><a class="logo" href="#/">Resource</a><nav aria-label="メニュー">${TABS.map(([k,t,d])=>`<a href="#/${k}" class="${v!=="post"&&cur===k?"on":""} ${dot[k]?"dot":""}" ${v!=="post"&&cur===k?'aria-current="page"':""}>${icon(d)}<span>${t}</span></a>`).join("")}</nav><span class="tools"><a href="#/search" aria-label="検索">${icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4")}</a><a href="#/saved" aria-label="あとで読む">${icon(MARK)}</a></span></div>`;
  if(!ready)return;
@@ -103,7 +103,7 @@ function render(){
  document.title=(v==="post"&&posts.find(p=>p.id===x)?.title||{new:"新着",guide:posts.find(p=>p.id===x)?.title||"ガイド",learn:x||"シリーズ",event:"イベント",qa:"よくある質問",saved:"あとで読む",search:"検索"}[v]||"")+(v==="home"?"Resource":" | Resource");
 }
 /* 開いたら既読。サーバーに残るので、別の端末でも同じ表示になる */
-function mark(){const[v,x]=at();if((v!=="post"&&v!=="guide")||!posts.some(p=>p.id===x)||seen.has(x))return;seen.add(x);if(!ui.as&&!demo)call("seen",{id:x}).catch(()=>{})}
+function mark(){const[v,x]=at();if((v!=="post"&&v!=="guide")||!posts.some(p=>p.id===x)||seen.has(x))return;seen.add(x);if(!ui.as)call("seen",{id:x}).catch(()=>{})}
 /* ガイドの右側に出す、このページの見出し */
 function outline(){const e=$(".here"),hs=[...document.querySelectorAll(".doc .body h2,.doc .body h3")];if(!e||hs.length<2)return;hs.forEach((h,i)=>h.id="h"+i);e.innerHTML="<strong>このページの内容</strong>"+hs.map((h,i)=>`<button data-act="jump" data-id="h${i}" class="${h.tagName==="H3"?"s":""}">${esc(h.textContent)}</button>`).join("");follow()}
 function follow(){const e=$(".here");if(!e||!e.firstChild)return;let c=0;document.querySelectorAll(".doc .body h2,.doc .body h3").forEach((h,i)=>{if(h.getBoundingClientRect().top<140)c=i});e.querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on",i===c))}
@@ -111,13 +111,9 @@ addEventListener("scroll",follow,{passive:true});
 function go(){const top=$("aside.tree")?.scrollTop||0;render();if(!ready)return;const a=$("aside.tree"),on=a?.querySelector(".on");if(a){a.scrollTop=top;if(on&&(on.offsetTop<a.scrollTop||on.offsetTop>a.scrollTop+a.clientHeight-40))a.scrollTop=on.offsetTop-a.clientHeight/2}mark();scrollTo(0,0);if(at()[0]==="search")$("#q")?.focus();else $("#main").focus({preventScroll:true})}
 async function call(p,d){const r=await fetch("/api/"+p,d?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}:{});if(r.redirected||!(r.headers.get("Content-Type")||"").includes("json"))throw new Error("ログインの期限が切れました。ページを開き直してください");const v=await r.json();if(!r.ok)throw new Error(v.error||"保存できませんでした");return v}
 async function load(){const s=await call("state"+(ui.as?"?as="+encodeURIComponent(ui.as):""));me=s.me;admin=me.admin;people=s.people;if(ui.as)ui.asName=label(person(ui.as));posts=s.posts;seen=new Set(s.seen);saved=new Set(s.saved||[]);ready=true;go()}
-/* 見本：管理者が見た目を確かめるためのもの。保存も送信もしない */
-function sample(){const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return iso(x)},b="ここに本文が入ります。\n\n## 要点\n\n- 結論を先に書く\n- 数字の根拠を残す\n- 次にやることを1つに絞る\n\n## 使い方\n\n1. 自社の状況に置き換える\n2. 迷った点を担当者に聞く\n\n> 引用はこのように表示されます。\n\n**見本の文章です。**実際の助言ではありません。",P=(id,kind,title,theme,n,x={})=>({id,kind,title:title,theme,date:d(n),time:"",place:"",url:"",body:b,pick:0,only:false,...x});
- return[P("s1","article","最初の10人を採用する前に決めること","採用の型",-1,{pick:1}),P("s2","article","面接で確かめる3つのこと","採用の型",-8),P("s3","doc","求人票のひな型","採用の型",-15,{url:"https://example.com/"}),P("s4","article","資金調達の準備は何か月前から始めるか","資金調達の基本",-3,{pick:1}),P("s5","doc","投資家に渡す資料のチェックリスト","資金調達の基本",-10,{url:"https://example.com/",pick:1}),P("s6","video","事業計画の数字の置き方","資金調達の基本",-20,{url:"https://example.com/"}),P("s7","article","値上げを伝えるときの順番","売上をつくる",-5),P("s8","doc","商談の振り返りシート","売上をつくる",-12,{url:"https://example.com/"}),P("s9","notice","年末年始の連絡について","",0),P("s10","notice","月次報告の提出先が変わります","",-6,{only:true}),P("s11","event","社長どうしの勉強会","",12,{time:"19:00",place:"オンライン",url:"https://example.com/"}),P("s12","event","採用相談の時間","",20,{time:"10:00",place:"都内"}),...[["はじめに",[]],["相談のしかた",[]],["募集を始める前に",["採用"]],["求人票の書き方",["採用"]],["面接の進め方",["採用","選考"]],["内定の伝え方",["採用","選考"]],["準備のスケジュール",["資金調達"]],["投資家に渡す資料",["資金調達"]]].map(([t,path],i)=>P("g"+i,"guide",t,"投資先ハンドブック",-i,{path,ord:String(i).padStart(3,"0"),body:i?b:"このガイドの使い方です。まず[[相談のしかた]]を読んでください。\n\n"+b})),P("s13","qa","急ぎの相談はどこにすればよいですか","",-30,{body:"担当者に直接ご連絡ください。（見本）"})]}
 async function act(el){const a=el.dataset.act;
- if(a==="demo"){demo=!demo;ui.as="";if(demo){posts=sample();seen=new Set(["s3","s2","s6","s10"]);saved=new Set(["s5"]);if(location.hash.length>2)location.hash="#/";else go()}else{if(location.hash.length>2)history.replaceState(null,"","#/");await load()}return}
  if(a==="jump"){document.getElementById(el.dataset.id)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});return}
- if(a==="keep"){const id=el.dataset.id,on=!saved.has(id);if(ui.as)return say("この人の見え方を確かめているあいだは保存しません");on?saved.add(id):saved.delete(id);render();$(".keep")?.focus({preventScroll:true});if(!demo)try{await call("save",{id,on})}catch(x){on?saved.delete(id):saved.add(id);render();throw x}}
+ if(a==="keep"){const id=el.dataset.id,on=!saved.has(id);if(ui.as)return say("この人の見え方を確かめているあいだは保存しません");on?saved.add(id):saved.delete(id);render();$(".keep")?.focus({preventScroll:true});try{await call("save",{id,on})}catch(x){on?saved.delete(id):saved.add(id);render();throw x}}
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(el)act(el).catch(x=>say(x.message))});
 document.addEventListener("input",e=>{if(e.target.id==="q"){ui.q=e.target.value;$("#hits").innerHTML=hits()}});

@@ -1,5 +1,5 @@
 /* 正本は HUB（EdgeEver）のノート。ここは HUB から送られた公開分だけを見せる。
-   起業家ポータル：ログインは Cloudflare Access（メールに届く確認コード）に任せ、
+   Resource：ログインは Cloudflare Access（メールに届く確認コード）に任せ、
    ここでは「登録された人か」「その人宛てか」を毎回サーバー側で確かめる。
    Static Assets を使うと ctx.access が届かないため、画面のファイルもここから返す。 */
 import html from "./index.html";
@@ -37,7 +37,7 @@ async function create(db) {
   for (const [k, t] of [["pick", "INTEGER NOT NULL DEFAULT 0"], ["path", "TEXT NOT NULL DEFAULT '[]'"], ["ord", "TEXT NOT NULL DEFAULT ''"]]) if (!results.some((c) => c.name === k)) try { await db.prepare(`ALTER TABLE posts ADD COLUMN ${k} ${t}`).run(); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }
 }
 
-/* その人に見せてよい投稿だけ。宛先そのものは参加者に返さない */
+/* その人に見せてよい投稿だけ。宛先そのものはユーザーに返さない */
 async function visible(db, email) {
   const { results } = await db.prepare("SELECT * FROM posts WHERE status = 'public'").all();
   return results.filter((p) => { const a = list(p.audience); return !a.length || a.includes(email); }).map(({ audience, status, updated_at, ...p }) => ({ ...p, only: list(audience).length > 0 }));
@@ -64,7 +64,7 @@ function readPost(d, known) {
   const to = [...new Set((Array.isArray(d.audience) ? d.audience : []).map(mail))];
   if (d.everyone !== true && !to.length) no("宛先がありません");
   if (d.everyone === true && to.length) no("宛先が「全員」と個人の両方になっています");
-  if (to.some((e) => !known.has(e))) no("参加者に登録されていない宛先があります");
+  if (to.some((e) => !known.has(e))) no("ユーザーに登録されていない宛先があります");
   return { ...p, path: JSON.stringify(path), ord, pick: d.pick === true ? 1 : 0, audience: JSON.stringify(to) };
 }
 

@@ -4,7 +4,7 @@
   "name": "VC台帳",
   "description": "社内Wikiのホーム、CRM、投資先をノートで管理します。",
   "author": "Zen",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "apiVersion": "2",
   "settingsUi": "host",
   "entry": "./main.js",

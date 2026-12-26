@@ -8,9 +8,12 @@ HUB（EdgeEver）とは別のWorkerと別のデータベースで動きます。
 
 ## 最初の設定（Cloudflare）
 
-1. Workers & Pages で、このリポジトリの `founder-portal` ブランチを使うWorker `founder-portal` を作る（デプロイコマンド `npx wrangler deploy`）
-2. Settings → Variables and Secrets に `ADMIN_EMAILS`（管理者のメール、カンマ区切り）をSecretで登録
-3. Access タブ → Protect this Worker behind Access → All traffic。Zero Trust側でOne-time PINを有効にし、ポリシーに参加者のメールを入れる
+1. Workers & Pages →「Hello World を開始する」で `founder-portal` という空のWorkerを作る。このとき「Cloudflare Accessで保護」をオンにし、スコープを「すべてのTraffic」にする
+2. 設定 → 変数とシークレットに `ADMIN_EMAILS`（管理者のメール、カンマ区切り）をシークレットで登録する
+3. 設定 → ビルド → Git リポジトリを接続し、本番ブランチを `founder-portal`、ビルドコマンドを空、プレビュービルドをオフにする
+4. 参加者を入れるときは、AccessのポリシーにOne-time PINで入れるメールを追加する
+
+「GitHubから作成」はブランチを選べず、`main`（HUBのコード）が動いてしまうので使わない。
 
 Accessを有効にするまでは、誰が開いても「準備中です」としか表示されません。
 

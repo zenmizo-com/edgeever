@@ -11,7 +11,7 @@ HUB（EdgeEver）とは別のWorkerと別のデータベースで動きます。
 1. Workers & Pages →「Hello World を開始する」で `founder-portal` という空のWorkerを作る。このとき「Cloudflare Accessで保護」をオンにし、スコープを「すべてのTraffic」にする
 2. 設定 → 変数とシークレットに `ADMIN_EMAILS`（管理者のメール、カンマ区切り）をシークレットで登録する
 3. 設定 → ビルド → Git リポジトリを接続し、本番ブランチを `founder-portal`、ビルドコマンドを空、プレビュービルドをオフにする
-4. 参加者を入れるときは、AccessのポリシーにOne-time PINで入れるメールを追加する
+4. 参加者を入れるときは、このサイト専用のポリシー（例：起業家コミュニティ参加者）を作り、One-time PINで入れるメールを追加する。**「Cloudflare account members」には足さない**（HUBと共用なので、HUBにも入れてしまう）
 
 「GitHubから作成」はブランチを選べず、`main`（HUBのコード）が動いてしまうので使わない。
 

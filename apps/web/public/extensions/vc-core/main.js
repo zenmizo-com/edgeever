@@ -41,7 +41,7 @@ function readCompany(n) {
 }
 const coOf = (t) => /[（(](c-[a-z0-9]+)[）)]\s*$/.exec(prop(t, "会社"))?.[1] || "";
 function readMeeting(n) { const t = n.contentMarkdown || ""; return { id: n.id, createdAt: n.createdAt, demo: n.tags.includes("見本"), co: coOf(t), date: prop(t, "日付").slice(0, 10), people: prop(t, "相手"), fact: un(part(t, "事実")), view: un(part(t, "所感")), raw: un(part(t, "元のメモ")) }; }
-/* Resource：正本はHUBのノート。1投稿＝1ノート、参加者は「参加者」ノートに1行ずつ */
+/* Resource：正本はHUBのノート。1投稿＝1ノート、ユーザーは「ユーザー」ノートに1行ずつ */
 const PORTAL = "https://founder-portal.zenmizo.workers.dev";
 const KINDS = { article: "記事", doc: "資料", video: "動画", notice: "お知らせ", event: "イベント", qa: "よくある質問" };
 const LEARN = /^(article|doc|video)$/;
@@ -50,10 +50,14 @@ const mails = (t) => [...new Set((String(t || "").replace(/\]\(mailto:[^)]*\)/g,
 const pageMd = (p) => `- 番号: ${p.id}\n- 種類: ${KINDS[p.kind]}\n- 状態: ${p.open ? "公開" : "下書き"}\n- 宛先: ${p.everyone ? "全員" : p.audience.join("、")}\n- 日付: ${one(p.date)}\n- 時刻: ${one(p.time)}\n- 場所: ${one(p.place)}\n- テーマ: ${one(p.theme)}\n- URL: ${one(p.url)}\n${p.pick ? "- おすすめ: はい\n" : ""}\n## 本文\n\n${String(p.body || "").trim()}\n`;
 function readPage(n) {
   const t = n.contentMarkdown || "", at = /^##[ \t]+本文[ \t]*$/m.exec(t), kind = Object.keys(KINDS).find((k) => KINDS[k] === prop(t, "種類")) || "", to = prop(t, "宛先"), url = prop(t, "URL");
-  return { note: n.id, id: prop(t, "番号"), title: one(n.title), kind, open: prop(t, "状態") === "公開", everyone: to === "全員", audience: to === "全員" ? [] : mails(to), date: prop(t, "日付"), time: prop(t, "時刻"), place: prop(t, "場所"), theme: prop(t, "テーマ"), pick: prop(t, "おすすめ") === "はい", url: /https?:\/\/[^\s)>\]]+/.exec(url)?.[0] || url, body: at ? un(t.slice(at.index + at[0].length)).trim() : "" };
+  return { note: n.id, demo: (n.tags || []).includes("見本"), id: prop(t, "番号"), title: one(n.title), kind, open: prop(t, "状態") === "公開", everyone: to === "全員", audience: to === "全員" ? [] : mails(to), date: prop(t, "日付"), time: prop(t, "時刻"), place: prop(t, "場所"), theme: prop(t, "テーマ"), pick: prop(t, "おすすめ") === "はい", url: /https?:\/\/[^\s)>\]]+/.exec(url)?.[0] || url, body: at ? un(t.slice(at.index + at[0].length)).trim() : "" };
 }
 const personLine = (p) => `- ${one(p.company).replace(/｜/g, " ")}｜${one(p.name).replace(/｜/g, " ")}｜${p.email}｜${p.active ? "利用中" : "停止"}`;
 const readPeople = (t) => String(t || "").split("\n").filter((l) => /^\s*[-*] /.test(l)).map((raw) => { const c = un(raw.replace(/^\s*[-*] /, "")).split("｜").map((x) => x.trim()), email = mails(c[2])[0]; return email && c.length >= 4 ? { raw, company: c[0], name: c[1], email, active: c[3] === "利用中" } : null; }).filter(Boolean);
+/* 見本：Resourceの見え方を確かめるための投稿とガイド。「見本」タグが付き、まとめて消せる */
+const SAMPLE_BODY = "これは見本の文章です。実際の助言ではありません。\n\n## 要点\n\n- 結論を先に書く\n- 数字の根拠を残す\n- 次にやることを1つに絞る\n\n## 使い方\n\n1. 自社の状況に置き換える\n2. 迷った点を担当者に聞く\n\n> 引用はこのように表示されます。\n\n| 項目 | 目安 |\n| --- | --- |\n| 準備 | 1週間 |\n| 実行 | 2週間 |";
+const SAMPLES = [["article", "最初の10人を採用する前に決めること", "採用の型", -1, { pick: true }], ["article", "面接で確かめる3つのこと", "採用の型", -8], ["doc", "求人票のひな型", "採用の型", -15], ["article", "資金調達の準備は何か月前から始めるか", "資金調達の基本", -3, { pick: true }], ["doc", "投資家に渡す資料のチェックリスト", "資金調達の基本", -10, { pick: true }], ["article", "事業計画の数字の置き方", "資金調達の基本", -20], ["article", "値上げを伝えるときの順番", "売上をつくる", -5], ["doc", "商談の振り返りシート", "売上をつくる", -12], ["notice", "Resourceの使い方（見本）", "", 0], ["event", "勉強会（見本）", "", 14, { time: "19:00", place: "オンライン" }], ["event", "採用相談の時間（見本）", "", 21, { time: "10:00", place: "オンライン" }], ["qa", "急ぎの相談はどこにすればよいですか", "", -30, { body: "担当者に直接ご連絡ください。（見本）" }]];
+const SAMPLE_GUIDE = ["ハンドブック（見本）", [["0 はじめに", [], "このガイドの使い方です。まず [[0-1 相談のしかた]] を読んでください。"], ["0-1 相談のしかた", []], ["1-1 募集を始める前に", ["1 採用"]], ["1-2 求人票の書き方", ["1 採用"]], ["1 面接の進め方", ["1 採用", "1-3 選考"]], ["2 内定の伝え方", ["1 採用", "1-3 選考"]], ["2-1 準備のスケジュール", ["2 資金調達"]], ["2-2 投資家に渡す資料", ["2 資金調達"]]]];
 /* ガイド：「HUBデータ／Resource／ガイド」の中のノートブックが1冊。中のノートブックが章、ノートがページ。題名の数字の順に並ぶ */
 const GUIDE = "ガイド", byName = (a, b) => a.name.localeCompare(b.name, "ja", { numeric: true });
 const arr = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };
@@ -162,7 +166,7 @@ function store(ctx) {
       const kids = [...nbs.filter((x) => x.parentId === id).map((x) => ({ nb: x, name: x.name })), ...(path === null ? [] : (await all(id)).filter(fresh).map((n) => ({ note: n, name: one(n.title) || "無題" })))].sort(byName); let i = 0;
       for (const k of kids) { const o = (ord ? ord + "." : "") + String(++i).padStart(3, "0"), d = path === null ? 0 : path.length + 1;
         if (k.nb) { gtree.push({ nb: k.nb.id, name: k.name, depth: d }); await walk(k.nb.id, name || k.name, path === null ? [] : [...path, k.name], path === null ? "" : o); }
-        else { const n = k.note, p = { note: n.id, id: n.id, kind: "guide", title: k.name, body: noPics(n.contentMarkdown || ""), theme: name, path, ord: o, date: String(n.updatedAt || "").slice(0, 10), open: !n.tags.includes("下書き"), wait: n.id.startsWith("local_"), pics: /!\[[^\]]*\]\(|<img/i.test(n.contentMarkdown || "") }; gpages.push(p); gtree.push({ page: p, name: k.name, depth: d }); } }
+        else { const n = k.note, p = { note: n.id, demo: n.tags.includes("見本"), id: n.id, kind: "guide", title: k.name, body: noPics(n.contentMarkdown || ""), theme: name, path, ord: o, date: String(n.updatedAt || "").slice(0, 10), open: !n.tags.includes("下書き"), wait: n.id.startsWith("local_"), pics: /!\[[^\]]*\]\(|<img/i.test(n.contentMarkdown || "") }; gpages.push(p); gtree.push({ page: p, name: k.name, depth: d }); } }
     })(groot, "", null, "");
     if (my !== seq) return latest;
     S.nb.guide = groot; S.guide = gpages; S.shelfs = gtree;
@@ -170,7 +174,7 @@ function store(ctx) {
     /* 会社や面談などの記録は除き、ドキュメントだけを「最近更新したノート」に出す */
     const own = rec.notes.filter((n) => !gone.has(n.id)), inside = new Set(); (function walk(id) { inside.add(id); nbs.filter((x) => x.parentId === id).forEach((x) => walk(x.id)); })(S.nb.root);
     S.recent = own.filter((n) => !inside.has(n.notebookId)).slice(0, 20); S.pinned = own.filter((n) => n.isPinned).slice(0, 20); S.humans = hu.filter(fresh).map(readPerson);
-    S.nb.pages = pb; const pn = pg.find((n) => n.title === "参加者" && fresh(n)); S.peopleNote = pn?.id || ""; S.people = pn ? readPeople(pn.contentMarkdown) : [];
+    S.nb.pages = pb; const pn = pg.find((n) => /^(ユーザー|参加者)$/.test(n.title) && fresh(n)); S.peopleNote = pn?.id || ""; S.people = pn ? readPeople(pn.contentMarkdown) : [];
     S.pages = pg.filter((n) => fresh(n) && n.id !== pn?.id).map(readPage).filter((p) => p.id && p.kind).sort((a, b) => b.date.localeCompare(a.date));
     S.checksNote = k?.id || ""; S.checks = k ? Object.fromEntries(Object.keys(CHECKS).map((x) => [x, bullets(k.contentMarkdown || "", x)])) : CHECKS;
     S.ready = ready; S.companies = c.filter(fresh).map(readCompany).sort((a, b) => a.name.localeCompare(b.name, "ja")); S.todos = S.companies.flatMap((x) => x.todos);
@@ -201,7 +205,7 @@ function store(ctx) {
     for (const ms of [400, 600]) { await wait(ms); if ((await ctx.notes.get(id)).title !== title) await put(); }
   }
   const pagesBook = async () => S.nb.pages || (S.nb.pages = (await look(S.nb.root, OLD)) || (await find(S.nb.root, "Resource", true)));
-  const peopleNote = async () => S.peopleNote || (S.peopleNote = (await add({ notebookId: await pagesBook(), title: "参加者", contentMarkdown: "会社｜名前｜メール｜状態（利用中・停止）の順に、1人1行で書きます。\n\n## 一覧\n" })).id);
+  const peopleNote = async () => S.peopleNote || (S.peopleNote = (await add({ notebookId: await pagesBook(), title: "ユーザー", contentMarkdown: "会社｜名前｜メール｜状態（利用中・停止）の順に、1人1行で書きます。\n\n## 一覧\n" })).id);
   const bookFor = async (b) => bookOf(b, await ctx.notebooks.list()) || find(null, one(b.book || b.title) || "ドキュメント", true);
   /* 同期が終わって本当の番号になるまで待つ。間に合わなければ、題名で探し直せるよう空のままにする */
   async function settled(id) { for (let i = 0; i < 15; i++) { try { id = (await ctx.notes.get(id)).id; } catch {} if (!id.startsWith("local_")) return id; await wait(400); } return ""; }
@@ -217,9 +221,20 @@ function store(ctx) {
     const l = (await ctx.notes.query({ text: title, limit: 50 })).notes.filter((n) => one(n.title) === one(title)); return (l.find((n) => n.notebookId === book) || (id ? l[0] : null))?.id || "";
   }
   const guideBook = async (parent, name) => { const g = S.nb.guide || (S.nb.guide = await find(await pagesBook(), GUIDE, true)); return find(parent || g, one(name), true); };
-  return { S, load, guideBook, change, rename, peopleNote, bookOf, bookFor, saveHome, reach, settled, add,
+  /* 見本のガイドを消したあとの、空になったノートブックだけを片付ける */
+  async function sweep(ids) {
+    /* 作った直後のノートの削除は、同期で戻ることがある。見本が残っていなければ終わり */
+    const here = new Set((await ctx.notebooks.list()).map((x) => x.id));
+    for (let k = 0, calm = 0; k < 8 && calm < 2; k++) { await wait(1200); let n = 0; for (const id of [S.nb.pages, ...ids]) if (here.has(id)) for (const x of await all(id)) if (x.tags.includes("見本") && !x.isDeleted) { n++; await ctx.notes.delete(x.id).catch(() => {}); } calm = n ? 0 : calm + 1; }
+    for (const id of [...ids].reverse()) for (let k = 0; k < 10; k++) {
+      const l = await ctx.notebooks.list(); if (!l.some((x) => x.id === id) || l.some((x) => x.parentId === id) || (await all(id)).some(fresh)) break;
+      /* 中のノートの削除が同期し終わるまでは断られるので、少し待ってやり直す */
+      try { await ctx.notebooks.delete(id); break; } catch (e) { if (k === 9) ctx.logger?.warn("sweep", e); await wait(1200); }
+    }
+  }
+  return { S, load, sweep, guideBook, change, rename, peopleNote, bookOf, bookFor, saveHome, reach, settled, add,
     addHuman: async (p) => add({ notebookId: S.nb.humans || (S.nb.humans = await find(S.nb.root, "人物", true)), title: one(p.name), tags: ["人物"], contentMarkdown: personMd(p) }),
-    addPage: async (p) => add({ notebookId: await pagesBook(), title: one(p.title), tags: ["Resource"], contentMarkdown: pageMd(p) }), checksNote: async () => S.checksNote || (S.checksNote = (await ctx.notes.create({ notebookId: S.nb.root, title: "確認項目", contentMarkdown: checksMd() })).id), setup: () => books(true),
+    addPage: async (p) => add({ notebookId: await pagesBook(), title: one(p.title), tags: ["Resource", ...(p.demo ? ["見本"] : [])], contentMarkdown: pageMd(p) }), checksNote: async () => S.checksNote || (S.checksNote = (await ctx.notes.create({ notebookId: S.nb.root, title: "確認項目", contentMarkdown: checksMd() })).id), setup: () => books(true),
     company: async (c) => { const id = newId(); await add({ notebookId: S.nb.companies, title: one(c.name), tags: ["会社", ...(c.demo ? ["見本"] : [])], contentMarkdown: companyMd({ ...c, id }) }); return id; },
     /* 手で作った会社ノートには番号が無いので、面談を結ぶ前に付ける */
     async keyed(c) { if (!c.id.startsWith("note-")) return c.id; const id = newId(); await change(c.note, (t) => setProp(t, "番号", id)); return id; },
@@ -261,7 +276,7 @@ export default {
     const li = (l) => (l.length ? l.map((x) => "- " + x).join("\n") : "- なし"), flat = (t, n) => one(t).slice(0, n);
     const reportMd = (n) => { const x = report(n); return `# 週報 ${md(x.a)}〜${md(x.b)}\n\n## 面談 ${x.met.length}件\n${li(x.met.map((m) => `${md(m.date)} ${co(m.co)?.name || ""}：${flat(m.fact, 80)}`))}\n\n## 段階の動き\n${li(x.moves.map((h) => `${h.c.name}：${h.text}`))}\n\n## 終えた宿題\n${li(x.did.map((t) => `${t.coName}：${t.text}`))}\n${n ? "" : `\n## 期限切れの宿題\n${li(x.late.map((t) => `${t.coName}：${t.text}（${t.owner || "担当未定"}）`))}\n\n## 7日以内の宿題\n${li(x.next.map((t) => `${t.coName}：${t.text}（${md(t.due)}）`))}\n\n## 手が止まっている案件\n${li(x.stuck.map((s) => `${s.c.name}：${s.why.join("、")}`))}\n`}`; };
     const coMd = (c) => `投資検討先の記録です。「事実」と「所感」を分けて読み、書かれていないことは「不明」としてください。\n\n# ${c.name}\n- 段階: ${c.stage}\n- 領域: ${c.sector || "未記入"}\n- 情報源: ${c.source || "未記入"}\n- 人: ${c.people.join("、") || "未記入"}\n\n## 関連リンク\n${li(c.links.map((x) => `${x.name}: ${x.url}`))}\n\n## 確かめたこと\n${li(c.checked)}\n\n## まだ確かめていないこと\n${li(left(c))}\n\n## 宿題\n${li(open(c.id).map((t) => `${t.text}（${t.owner || "担当未定"}${t.due ? "、" + t.due : ""}）`))}\n\n## 段階の履歴\n${li(c.history)}\n\n## 面談\n${S.meetings.filter((m) => m.co === c.id).map((m) => `\n### ${m.date} ${m.people}\n事実:\n${m.fact}\n\n所感:\n${m.view || "なし"}\n`).join("") || "- なし\n"}`;
-    /* Resourceとのやりとり。送るのは「公開」の投稿と参加者だけ。前もってページにログインしている必要がある */
+    /* Resourceとのやりとり。送るのは「公開」の投稿とユーザーだけ。前もってページにログインしている必要がある */
     let remote = null, link = "";
     async function portal(d) {
       let r; try { r = await window.fetch(PORTAL + "/api/hub/" + (d ? "push" : "state"), { method: d ? "POST" : "GET", credentials: "include", cache: "no-store", ...(d ? { headers: { "Content-Type": "text/plain" }, body: JSON.stringify(d) } : {}) }); } catch { const e = new Error("Resourceにログインすると反映できます"); e.login = true; throw e; }
@@ -328,7 +343,7 @@ export default {
     const orgOf = (h) => h.org || h.cos.map((c) => c.name).join("、");
     const linkOf = (x, i, j) => { const ex = /^https?:/.test(x.to); return `<button type="button" class="vc-link ${x.to ? "" : "new"}" data-a="${x.to ? "link" : "make"}" data-v="${i}.${j}"><b>${esc(x.name)}</b>${x.to ? (ex ? icon("M8 16L17 7M9 7h8v8") : "") : `<i title="押すとページを作ります">＋</i>`}${x.desc ? `<small>${esc(x.desc)}</small>` : ""}</button>`; };
     function block(b, i, ed) {
-      const id = b.type === "book" || b.type === "links" ? db.bookOf(b) : null, drop = new Set(["ホーム", "確認項目", "参加者"]);
+      const id = b.type === "book" || b.type === "links" ? db.bookOf(b) : null, drop = new Set(["ホーム", "確認項目", "ユーザー", "参加者"]);
       const list = b.type === "book" ? (S.fresh[id] || []).slice(0, b.count) : b.type === "recent" ? S.recent.slice(0, b.count) : b.type === "pinned" ? S.pinned.filter((n) => !drop.has(n.title)).slice(0, b.count) : [];
       const main = b.type === "links" ? `${b.body ? `<div class="vc-lead">${rich(b.body)}</div>` : ""}<div class="vc-links ${b.shape}">${b.items.map((x, j) => linkOf(x, i, j)).join("") || none("項目がありません。")}</div>` : b.type === "text" ? `<div class="vc-rich">${rich(b.body) || none("まだ何も書かれていません。")}</div>` : `${b.body ? `<div class="vc-lead">${rich(b.body)}</div>` : ""}${list.map((n) => noteRow(n, b.type === "book")).join("") || none(b.type === "pinned" ? "ノートをピン留めすると、ここに出ます。" : "まだありません。")}`;
       const tool = (a, l, d) => `<button type="button" class="vc-tool" data-a="${a}" data-v="${i}" aria-label="${esc(b.title || TYPES[b.type])}を${l}">${icon(d)}</button>`;
@@ -401,22 +416,23 @@ export default {
       pages() {
         const d = diff(), wait = new Set([...d.put, ...d.drop].map((p) => p.id)), off = new Set(d.people.map((p) => p.email)), state = (p) => (wait.has(p.id) ? (p.open ? (remote.posts.some((x) => x.id === p.id) ? "変更あり" : "未反映") : "取り下げ待ち") : p.open ? (remote ? "公開中" : "公開") : "下書き"), id = view.id || S.pages[0]?.id || "people", p = S.pages.find((x) => x.id === id), gd = gdiff(), using = S.people.filter((x) => x.active).length; shownId = id;
         const box = link === "login" ? `<div class="vc-sync"><b>Resourceにログインすると反映できます</b><span class="vc-row">${btn("visit", "ログインする", "main")}${btn("recheck", "確かめる")}</span></div>` : link === "error" ? `<div class="vc-sync"><b>Resourceにつながりません</b>${btn("recheck", "もう一度")}</div>` : link !== "ok" ? `<div class="vc-sync ok">状態を確認しています…</div>`
-          : d.n ? `<div class="vc-sync"><span><b>まだ反映していない変更があります</b><small>${[d.put.length && `投稿${d.put.length}件`, d.drop.length && `取り下げ${d.drop.length}件`, d.people.length && `参加者${d.people.length}人`].filter(Boolean).join("・")}</small></span>${btn("push", busy === "push" ? "反映中…" : "Resourceに反映", "main", busy ? "disabled" : "")}</div>` : `<div class="vc-sync ok">Resourceと同じ内容です</div>`;
-        const cards = card({ a: "post", id: "people", title: "参加者", text: S.people.slice(0, 3).map((x) => x.company || x.email).join("、") || "まだ登録がありません", foot: `利用中 ${using}人`, chip: off.size ? "未反映" : "", late: 1, on: id === "people" }) + card({ a: "post", id: "guide", title: "ガイド", text: S.shelfs.filter((x) => x.nb && !x.depth).map((x) => x.name).join("、") || "階層のあるページをまとめて作れます", foot: `${S.guide.length}ページ`, chip: gd.n ? "未反映" : "", late: 1, on: id === "guide" }) + S.pages.map((x) => card({ a: "post", id: x.id, title: x.title, text: flat(x.body.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#*`>]|^\s*[-+] /gm, ""), 80) || "本文なし", foot: md(x.date), tags: [KINDS[x.kind], x.theme], chip: state(x), late: wait.has(x.id), on: x === p })).join("");
+          : d.n ? `<div class="vc-sync"><span><b>まだ反映していない変更があります</b><small>${[d.put.length && `投稿${d.put.length}件`, d.drop.length && `取り下げ${d.drop.length}件`, d.people.length && `ユーザー${d.people.length}人`].filter(Boolean).join("・")}</small></span>${btn("push", busy === "push" ? "反映中…" : "Resourceに反映", "main", busy ? "disabled" : "")}</div>` : `<div class="vc-sync ok">Resourceと同じ内容です</div>`;
+        const cards = card({ a: "post", id: "people", title: "ユーザー", text: S.people.slice(0, 3).map((x) => x.company || x.email).join("、") || "まだ登録がありません", foot: `利用中 ${using}人`, chip: off.size ? "未反映" : "", late: 1, on: id === "people" }) + card({ a: "post", id: "guide", title: "ガイド", text: S.shelfs.filter((x) => x.nb && !x.depth).map((x) => x.name).join("、") || "階層のあるページをまとめて作れます", foot: `${S.guide.length}ページ`, chip: gd.n ? "未反映" : "", late: 1, on: id === "guide" }) + S.pages.map((x) => card({ a: "post", id: x.id, title: x.title, text: flat(x.body.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#*`>]|^\s*[-+] /gm, ""), 80) || "本文なし", foot: md(x.date), tags: [KINDS[x.kind], x.theme], chip: state(x), late: wait.has(x.id), on: x === p })).join("");
         const body = p ? `<h1>${esc(p.title)}</h1>${props([["種類", KINDS[p.kind]], ["状態", state(p)], ["宛先", esc(toText(p))], [p.kind === "event" ? "開催" : "日付", [md(p.date), p.kind === "event" ? p.time : ""].filter(Boolean).join(" ")], ["場所", esc(p.place)], ["シリーズ", esc(p.theme)], ["おすすめ", p.pick ? "まず読んでほしいに表示" : ""], ["URL", /^https:/.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>` : esc(p.url)]])}<div class="vc-rich">${rich(p.body) || none("本文はまだありません")}</div>`
-          : id === "people" ? `<h1>参加者</h1>${none("Resourceを見られる人です。ログインできるようにするには、Cloudflare Accessの専用の許可リストにも同じメールを足します。")}${S.people.map((x) => `<button type="button" class="vc-item" data-a="editperson" data-id="${esc(x.email)}"><span><b>${esc([x.company, x.name].filter(Boolean).join(" ") || x.email)}</b><small>${esc(x.email)}</small></span><i class="vc-due ${off.has(x.email) ? "late" : ""}">${off.has(x.email) ? "未反映" : x.active ? "利用中" : "停止"}</i></button>`).join("") || none("まだ登録がありません。")}
+          : id === "people" ? `<h1>ユーザー</h1>${none("Resourceを見られる人です。ログインできるようにするには、Cloudflare Accessの専用の許可リストにも同じメールを足します。")}${S.people.map((x) => `<button type="button" class="vc-item" data-a="editperson" data-id="${esc(x.email)}"><span><b>${esc([x.company, x.name].filter(Boolean).join(" ") || x.email)}</b><small>${esc(x.email)}</small></span><i class="vc-due ${off.has(x.email) ? "late" : ""}">${off.has(x.email) ? "未反映" : x.active ? "利用中" : "停止"}</i></button>`).join("") || none("まだ登録がありません。")}
           ${d.lost.length ? `<h2>HUBにノートが無い投稿 ${d.lost.length}件</h2>${none("Resourceには出たままです。HUBの同期が終わると元に戻ることもあります。")}${d.lost.map((x) => `<div class="vc-item"><span><b>${esc(x.title)}</b><small>${esc(KINDS[x.kind] || "")}</small></span>${btn("drop", sure === x.id ? "もう一度押すと取り下げ" : "取り下げる", "del", `data-id="${esc(x.id)}"`)}</div>`).join("")}` : ""}` : "";
+        const has = [...S.pages, ...S.guide].some((x) => x.demo), foot = busy === "sample" ? none("見本を処理しています。1分ほどかかります…") : link !== "ok" ? "" : has ? btn("unsample", sure === "sample" ? "もう一度押すと、見本をすべて削除" : "見本をまとめて削除", "del", busy ? "disabled" : "") : S.pages.length < 3 && !S.guide.length ? btn("sample", "見本を入れて公開", "", busy ? "disabled" : "") : "";
         if (id === "guide") {
           const st = (g) => (g.wait ? "同期待ち" : !g.open ? "下書き" : !remote ? "" : !gd.at.has(g.id) ? "未公開" : gsig(gd.at.get(g.id)) !== gsig(g) ? "変更あり" : "公開中"), pics = S.guide.filter((g) => g.open && g.pics).length;
           const rows = S.shelfs.map((x) => x.nb ? `<button type="button" class="vc-gr ${x.depth ? "" : "top"}" style="padding-left:${x.depth * 20}px" data-a="book" data-id="${esc(x.nb)}">${icon(x.depth ? "M3 6h7l2 2h9v11H3z" : "M6 3h13v18H6zM6 7H4M6 12H4M6 17H4")}<b>${esc(x.name)}</b></button>` : `<div class="vc-gr" style="padding-left:${x.depth * 20}px"><button type="button" class="vc-gn" data-a="note" data-id="${esc(x.page.note)}">${icon("M6 3h8l4 4v14H6zM14 3v4h4")}<span>${esc(x.name)}</span></button><button type="button" class="vc-all" data-a="gdraft" data-id="${esc(x.page.note)}" ${x.page.wait ? "disabled" : ""}>${x.page.open ? "下書きに戻す" : "公開対象にする"}</button>${st(x.page) ? `<i class="vc-due ${/未公開|変更/.test(st(x.page)) ? "late" : ""}">${st(x.page)}</i>` : ""}</div>`).join("");
-          const gb = `<h1>ガイド</h1>${none("社長が目次から読める、階層のあるページです。ノートブックが章、ノートがページになります。題名の先頭に数字を付けると、その順に並びます。")}
-          ${gd.n ? `<div class="vc-next"><span><b>まだ公開していない変更があります</b><small>${[gd.put.length && `公開・更新 ${gd.put.length}ページ`, gd.drop.length && `取り下げ ${gd.drop.length}ページ`].filter(Boolean).join("・")}。参加者全員に見えます</small></span>${btn("gpush", busy === "push" ? "公開中…" : "ガイドを公開", "main", busy ? "disabled" : "")}</div>` : ""}
+          const gb = `<h1>ガイド</h1>${none("ユーザーが目次から読める、階層のあるページです。ノートブックが章、ノートがページになります。題名の先頭に数字を付けると、その順に並びます。")}
+          ${gd.n ? `<div class="vc-next"><span><b>まだ公開していない変更があります</b><small>${[gd.put.length && `公開・更新 ${gd.put.length}ページ`, gd.drop.length && `取り下げ ${gd.drop.length}ページ`].filter(Boolean).join("・")}。ユーザー全員に見えます</small></span>${btn("gpush", busy === "push" ? "公開中…" : "ガイドを公開", "main", busy ? "disabled" : "")}</div>` : ""}
           <div class="vc-sec"><h2>目次</h2><button type="button" class="vc-all" data-a="newguide">追加</button></div>${rows || `<button type="button" class="vc-empty" data-a="newguide"><b>最初のガイドを作る</b><small>例：投資先ハンドブック</small></button>`}
-          ${rows ? none(`下書きのページは、「ガイドを公開」を押しても送られません。ページどうしは [[ページ名]] でつなげます。${pics ? `画像のあるページが${pics}件あります。画像は社長側に出ません。` : ""}`) : ""}
+          ${rows ? none(`下書きのページは、「ガイドを公開」を押しても送られません。ページどうしは [[ページ名]] でつなげます。${pics ? `画像のあるページが${pics}件あります。画像はユーザー側に出ません。` : ""}`) : ""}
           ${gd.lost.length ? `<h2>HUBから無くなったページ ${gd.lost.length}件</h2>${none("Resourceには出たままです。同期が終わると元に戻ることもあります。")}${gd.lost.map((x) => `<div class="vc-item"><span><b>${esc(x.title)}</b><small>${esc([x.theme, ...arr(x.path)].join(" / "))}</small></span>${btn("drop", sure === x.id ? "もう一度押すと取り下げ" : "取り下げる", "del", `data-id="${esc(x.id)}"`)}</div>`).join("")}` : ""}`;
-          return split({ title: "Resource", sub: `投稿${S.pages.length}件・参加者${using}人`, act: plus("newpage", "投稿を書く"), tools: box, cards, bar: head("ガイド", `${btn("newguide", "追加する", "main")}${btn("visit", "ページを開く")}`), body: gb, picked: !!view.id });
+          return split({ title: "Resource", sub: `投稿${S.pages.length}件・ユーザー${using}人`, act: plus("newpage", "投稿を書く"), tools: box, cards: `${cards}<div class="vc-row">${foot}</div>`, bar: head("ガイド", `${btn("newguide", "追加する", "main")}${btn("visit", "ページを開く")}`), body: gb, picked: !!view.id });
         }
-        return split({ title: "Resource", sub: `投稿${S.pages.length}件・参加者${using}人`, act: plus("newpage", "投稿を書く"), tools: box, cards, bar: p ? head(p.title, `${btn("editpage", "編集する", "main", `data-id="${esc(p.id)}"`)}${btn("note", "ノートを開く", "", `data-id="${esc(p.note)}"`)}${btn("visit", "ページを開く")}`) : head("参加者", `${btn("newperson", "参加者を追加", "main")}${btn("visit", "ページを開く")}`), body, picked: !!view.id });
+        return split({ title: "Resource", sub: `投稿${S.pages.length}件・ユーザー${using}人`, act: plus("newpage", "投稿を書く"), tools: box, cards: `${cards}<div class="vc-row">${foot}</div>`, bar: p ? head(p.title, `${btn("editpage", "編集する", "main", `data-id="${esc(p.id)}"`)}${btn("note", "ノートを開く", "", `data-id="${esc(p.note)}"`)}${btn("visit", "ページを開く")}`) : head("ユーザー", `${btn("newperson", "ユーザーを追加", "main")}${btn("visit", "ページを開く")}`), body, picked: !!view.id });
       },
     };
     /* ホームの検索。HUB全体のノートから探す */
@@ -427,7 +443,7 @@ export default {
     const relink = (x, id) => { const l = S.home.blocks.map((b) => (b.items.includes(x) ? { ...b, items: b.items.map((y) => (y === x ? { ...y, to: "note:" + id } : y)) } : b)); if (l.some((b, i) => b !== S.home.blocks[i])) db.saveHome({ ...S.home, blocks: l }).catch((e) => ctx.logger?.warn("relink", e)); };
     const themes = () => [...new Set(S.pages.map((p) => p.theme).filter(Boolean))];
     const FORMS = {
-      guide: () => { const places = S.shelfs.filter((x) => x.nb && x.depth < 5), k = draft.what; return `${field("what", "作るもの", "select", [["book", "ガイド（1冊）"], ...(places.length ? [["chapter", "章"], ["page", "ページ"]] : [])])}${field("name", "名前")}${k === "book" ? "" : field("parent", "場所", "select", places.map((x) => [x.nb, "　".repeat(x.depth) + x.name]))}<div class="vc-row">${btn("saveguide", busy ? "作成中…" : "作る", "main", busy ? "disabled" : "")}</div>${none(k === "page" ? "下書きで作ります。書けたら目次の「公開対象にする」を押してください。" : k === "chapter" ? "章は、中にページができると社長側に出ます。" : "公開するまで、社長には見えません。")}`; },
+      guide: () => { const places = S.shelfs.filter((x) => x.nb && x.depth < 5), k = draft.what; return `${field("what", "作るもの", "select", [["book", "ガイド（1冊）"], ...(places.length ? [["chapter", "章"], ["page", "ページ"]] : [])])}${field("name", "名前")}${k === "book" ? "" : field("parent", "場所", "select", places.map((x) => [x.nb, "　".repeat(x.depth) + x.name]))}<div class="vc-row">${btn("saveguide", busy ? "作成中…" : "作る", "main", busy ? "disabled" : "")}</div>${none(k === "page" ? "下書きで作ります。書けたら目次の「公開対象にする」を押してください。" : k === "chapter" ? "章は、中にページができるとユーザー側に出ます。" : "公開するまで、ユーザーには見えません。")}`; },
       colink: () => `${field("url", "URL", "url")}${field("name", "名前（空ならサービス名）")}<div class="vc-row">${btn("savelink", "保存する", "main")}${draft.was ? btn("dellink", sure ? "もう一度押すと削除" : "削除", "del") : ""}</div>${none("リンク先の中身は、HUBには写しません。開ける人もリンク先の設定のままです。")}`,
       homeset: () => `${field("name", "名前")}${field("sub", "説明")}<h2>上のメニューに出すもの</h2>${MENU.map((k) => `<div class="vc-chk"><button type="button" data-a="menu" data-v="${k}" role="checkbox" aria-checked="${draft.menu.includes(k)}"><i></i><span>${MENU_T[k]}</span></button></div>`).join("")}<div class="vc-row">${btn("savehomeset", "保存する", "main")}${btn("homenote", "ノートで直接編集")}${btn("resethome", sure ? "もう一度押すと最初の構成に戻す" : "最初の構成に戻す", "del")}</div>`,
       block: () => { const d = draft, l = d.type === "links", n = d.items.length;
@@ -445,14 +461,14 @@ export default {
       page: () => `${draft.id ? "" : `${field("items.0.q", "ノートから取り込む")}<div class="vc-hits" data-r="0">${draft.from ? `<p class="vc-sub">「${esc(draft.from)}」を写しました。元のノートは変わりません。あとで元を直しても、ここには反映されません。</p>` : ""}</div>`}${field("kind", "種類", "select", Object.entries(KINDS))}${field("title", draft.kind === "qa" ? "質問" : "タイトル")}${field("body", draft.kind === "qa" ? "回答" : "本文（見出し・箇条書き・引用・リンクが使えます。画像は送られません）", "area")}
         ${draft.kind === "event" ? `<div class="vc-two">${field("date", "開催日", "date")}${field("time", "開始時刻", "time")}</div>${field("place", "場所")}` : ""}${LEARN.test(draft.kind) ? `${field("theme", "シリーズ")}${themes().length ? `<div class="vc-chips">${themes().map((x) => `<button type="button" class="${draft.theme === x ? "on" : ""}" data-a="theme" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}` : ""}${/^(event|doc|video)$/.test(draft.kind) ? field("url", draft.kind === "event" ? "申し込みURL（https://）" : draft.kind === "video" ? "動画のURL（YouTube・Vimeoは中で再生）" : "資料のURL（https://）", "url") : ""}
         ${LEARN.test(draft.kind) || draft.kind === "notice" ? `<div class="vc-chk"><button type="button" data-a="pickit" role="checkbox" aria-checked="${!!draft.pick}"><i></i><span>ホームの「まず読んでほしい」に出す</span></button></div>` : ""}
-        ${field("scope", "宛先", "select", [["all", "参加者全員"], ["some", "人を選ぶ"]])}${draft.scope === "some" ? S.people.map((p) => `<div class="vc-chk"><button type="button" data-a="to" data-v="${esc(p.email)}" role="checkbox" aria-checked="${draft.audience.includes(p.email)}"><i></i><span>${esc(who(p.email))}${p.active ? "" : "<small>（停止中）</small>"}</span></button></div>`).join("") || none("先に参加者を追加してください。") : ""}
+        ${field("scope", "宛先", "select", [["all", "ユーザー全員"], ["some", "人を選ぶ"]])}${draft.scope === "some" ? S.people.map((p) => `<div class="vc-chk"><button type="button" data-a="to" data-v="${esc(p.email)}" role="checkbox" aria-checked="${draft.audience.includes(p.email)}"><i></i><span>${esc(who(p.email))}${p.active ? "" : "<small>（停止中）</small>"}</span></button></div>`).join("") || none("先にユーザーを追加してください。") : ""}
         <div class="vc-row">${btn("savepage", busy ? "保存中…" : draft.scope === "some" ? "保存して、選んだ人に公開" : "保存して、全員に公開", "main", `data-v="open" ${busy ? "disabled" : ""}`)}${btn("savepage", draft.was ? "公開をやめて下書きに戻す" : "下書きに保存", "", `data-v="draft" ${busy ? "disabled" : ""}`)}${draft.note ? btn("pagenote", "ノートを開く") : ""}</div>`,
       person: () => `${field("company", "会社名")}${field("name", "名前")}${field("email", "メールアドレス", draft.edit ? "email" : "email")}<div class="vc-row">${btn("saveperson", busy ? "保存中…" : "保存して反映", "main", `data-v="1" ${busy ? "disabled" : ""}`)}${draft.edit ? btn("saveperson", draft.active ? "停止して反映" : "再開して反映", draft.active ? "del" : "", `data-v="flip" ${busy ? "disabled" : ""}`) : ""}${draft.edit ? btn("viewas", "この人の見え方") : ""}</div>${none("停止すると、反映した時点でページを開けなくなります。")}`,
       addco: () => `${field("name", "社名")}<div class="vc-two">${field("sector", "領域")}${field("source", "情報源（紹介者など）")}</div><div class="vc-row">${btn("addco", "追加する", "main")}</div>`,
       addtodo: () => `${field("text", "内容")}<div class="vc-two">${field("owner", "担当", "select", OWN)}${field("due", "期限", "date")}</div><div class="vc-row">${btn("addtodo", "追加する", "main")}</div>`,
       saveco: () => `${field("stage", "段階", "select", STAGES.map((s) => [s, s]))}${field("reason", "段階を変える理由（見送りは必須）")}${field("cname", "社名")}<div class="vc-two">${field("csector", "領域")}${field("csource", "情報源")}</div>${draft.stage === "投資済" ? `<h2>投資の記録</h2><div class="vc-two">${field("invest.投資日", "投資日", "date")}${field("invest.投資額", "投資額")}${field("invest.持分", "持分")}${field("invest.定例", "定例の頻度")}</div>` : ""}<div class="vc-row">${btn("saveco", "保存する", "main")}${btn("hide", sure ? "もう一度押すと移動" : "ゴミ箱に移す", "del")}</div>${none("ゴミ箱に移した会社は、HUBのゴミ箱から戻せます。")}`,
     };
-    const TITLE = { guide: "ガイドに追加", colink: "関連リンク", homeset: "ホームの名前とメニュー", block: "ブロックの編集", notice: "お知らせを書く", human: "人物", addnum: "数字を記録", page: "Resourceの投稿", person: "参加者", pick: "今日やることを選ぶ", record: "面談を記録", addco: "会社を追加", addtodo: "宿題を追加", saveco: "会社の情報と段階" };
+    const TITLE = { guide: "ガイドに追加", colink: "関連リンク", homeset: "ホームの名前とメニュー", block: "ブロックの編集", notice: "お知らせを書く", human: "人物", addnum: "数字を記録", page: "Resourceの投稿", person: "ユーザー", pick: "今日やることを選ぶ", record: "面談を記録", addco: "会社を追加", addtodo: "宿題を追加", saveco: "会社の情報と段階" };
     let fname = "", froot = null, fclose = null, clean = "";
     const drawForm = () => { if (froot) froot.innerHTML = FORMS[fname](); };
     async function openForm(name, d) { fname = name; draft = d; sure = 0; clean = JSON.stringify(d); await ctx.ui.panels.open("vc-form"); }
@@ -486,6 +502,25 @@ export default {
       async saveguide() {
         const d = draft, name = one(d.name); if (!name) return say("名前を入れてください"); if (d.what !== "book" && !d.parent) return say("場所を選んでください"); busy = "guide"; drawForm(); let note = "";
         try { if (d.what === "page") { const n = await db.add({ notebookId: d.parent, title: name, tags: ["下書き"], contentMarkdown: "" }); note = (await db.settled(n.id)) || n.id; } else await db.guideBook(d.what === "chapter" ? d.parent : null, name); await db.load(); busy = ""; await closeForm(); if (note) return ctx.ui.openNote(note); go({ name: "pages", id: "guide" }); say("作りました"); } finally { if (busy) { busy = ""; drawForm(); } }
+      },
+      async sample() {
+        busy = "sample"; draw();
+        try {
+          const at = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+          for (const [kind, title, theme, n, x] of SAMPLES) await db.addPage({ demo: 1, id: "p-" + newId().slice(2), kind, title, theme, date: at(n), time: "", place: "", url: "", body: SAMPLE_BODY, open: true, everyone: true, audience: [], ...x });
+          const [name, pages] = SAMPLE_GUIDE, made = new Map([["", await db.guideBook(null, name)]]);
+          for (const [title, path, lead] of pages) { let k = "", id = made.get(""); for (const c of path) { k += "/" + c; if (!made.has(k)) made.set(k, await db.guideBook(id, c)); id = made.get(k); } const n = await db.add({ notebookId: id, title, tags: ["見本"], contentMarkdown: (lead ? lead + "\n\n" : "") + SAMPLE_BODY + "\n" }); await db.settled(n.id); }
+          await db.load(); await portal({ posts: [...S.pages.filter((p) => p.demo).map(wire), ...S.guide.filter((p) => p.demo && !p.wait).map(gwire)] }); say("見本を公開しました");
+        } catch (e) { ctx.logger?.error("sample", e); say(e.say || e.login ? e.message : "見本を最後まで入れられませんでした。「見本をまとめて削除」からやり直せます"); } finally { busy = ""; }
+        await db.load(); await check(); draw();
+      },
+      async unsample() {
+        if (sure !== "sample") { sure = "sample"; return draw(); } sure = 0; busy = "sample"; draw();
+        try {
+          const l = [...S.pages, ...S.guide].filter((p) => p.demo), i = S.shelfs.findIndex((x) => x.nb && !x.depth && x.name === SAMPLE_GUIDE[0]), rest = i < 0 ? [] : S.shelfs.slice(i + 1), end = rest.findIndex((x) => !x.depth), nbs = i < 0 ? [] : [S.shelfs[i], ...(end < 0 ? rest : rest.slice(0, end))].filter((x) => x.nb).map((x) => x.nb);
+          await portal({ remove: l.map((p) => p.id) }); for (const p of l) await db.remove(p.note, p.id); await db.sweep(nbs); say("見本を削除しました");
+        } catch (e) { ctx.logger?.error("unsample", e); say(e.say || e.login ? e.message : "見本を最後まで削除できませんでした。もう一度押してください"); } finally { busy = ""; }
+        await db.load(); await check(); draw();
       },
       async gdraft(e) {
         const p = S.guide.find((x) => x.note === e.dataset.id); if (!p) return; const want = p.open, set = async () => { const n = await ctx.notes.get(p.note), has = n.tags.includes("下書き"); if (has !== want) await ctx.notes.update(n.id, { tags: want ? [...n.tags, "下書き"] : n.tags.filter((t) => t !== "下書き") }); return has !== want; };

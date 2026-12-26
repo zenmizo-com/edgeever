@@ -416,7 +416,7 @@ export const enUS = {
       "status": { "applied": "Applied", "dismissed": "Dismissed", "unavailable": "Not ready or no longer valid. Request a fresh plan.", "uncertain": "Execution started but its result is not confirmed; some changes may have applied. Refresh and inspect your notes. This operation will not run again." }
     },
     "title": "Chat with EdgeEver",
-    "navTitle": "EdgeEver",
+    "navTitle": "HUB",
     "primaryNavigation": "Main navigation",
     "preview": "Preview",
     "backToNotes": "Back to notes",
@@ -514,7 +514,7 @@ export const enUS = {
   errorScreens: errorScreensEnUS,
 
   common: {
-    appName: "EdgeEver",
+    appName: "HUB",
     close: "Close",
     cancel: "Cancel",
     save: "Save",
@@ -552,7 +552,7 @@ export const enUS = {
     },
   },
   login: {
-    title: "Sign in to EdgeEver",
+    title: "Sign in to HUB",
     subtitle: "Your personal self-hosted notes workspace",
     username: "Username",
     password: "Password",

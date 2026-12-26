@@ -404,7 +404,7 @@ export const ja = {
       "status": { "applied": "適用済み", "dismissed": "却下", "unavailable": "準備できていないか、すでに無効です。プランを作り直してください。", "uncertain": "実行は始まりましたが結果は未確認です。一部の変更が適用されている場合があります。更新してノートを確認してください。この操作は再実行しません。" }
     },
     "title": "EdgeEver と話す",
-    "navTitle": "EdgeEver",
+    "navTitle": "HUB",
     "primaryNavigation": "メインナビゲーション",
     "preview": "プレビュー",
     "backToNotes": "ノートに戻る",
@@ -528,7 +528,7 @@ export const ja = {
     retry: "再試行",
   },
   common: {
-    appName: "EdgeEver",
+    appName: "HUB",
     close: "閉じる",
     cancel: "キャンセル",
     save: "保存",
@@ -566,7 +566,7 @@ export const ja = {
     },
   },
   login: {
-    title: "EdgeEver にサインイン",
+    title: "HUB にサインイン",
     subtitle: "あなた専用のセルフホスト型ノートワークスペース",
     username: "ユーザー名",
     password: "パスワード",

@@ -137,7 +137,7 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
   }), [bridge, memoId, queryClient]);
 
   useEffect(() => {
-    document.title = memo ? `${getMemoDisplayTitle(memo.title, t("common.untitledMemo"))} · EdgeEver` : "EdgeEver";
+    document.title = memo ? `${getMemoDisplayTitle(memo.title, t("common.untitledMemo"))} · HUB` : "HUB";
   }, [memo, t]);
 
   const registerPendingSave = useCallback((save: (() => Promise<boolean>) | null) => {

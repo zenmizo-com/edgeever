@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "founder-portal",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // 確認用URLは作らない（入口を1つにする）
+  "preview_urls": false,
+  // ADMIN_EMAILS は Cloudflare の画面で Secret として登録する。デプロイしても消えない
+  "keep_vars": true,
+  // database_id を書かないと、最初のデプロイで自動的に作られる
+  "d1_databases": [{ "binding": "DB", "database_name": "founder-portal" }],
+  "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.css", "**/client.txt"], "fallthrough": false }],
+  "observability": { "enabled": true }
+}

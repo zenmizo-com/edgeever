@@ -81,8 +81,8 @@ const moved = (from, to, reason, d) => `${d || today()} ${from ? from + " → " 
 /* ホーム：構成は「HUBデータ／ホーム」ノートに書く。## 見出し＝1ブロック。画面の「編集」でも、ノートを直接直しても変えられる */
 const TYPES = { links: "リンク集", text: "文章", book: "ノートブックの中身", recent: "最近更新したノート", pinned: "ピン留めしたノート" };
 const PLACES = { full: "全幅", left: "左", right: "右" }, SHAPES = { list: "一覧", grid: "2列", row: "横並び" };
-const VIEWS = { report: "週報", deals: "案件パイプライン", companies: "会社", people: "人物", meetings: "面談", portfolio: "投資先", pages: "Resource" };
-const MENU = ["crm", "portfolio", "pages"], MENU_T = { home: "ホーム", crm: "CRM", portfolio: "投資先", pages: "Resource" };
+const VIEWS = { report: "週報", deals: "案件パイプライン", companies: "会社", people: "人物", meetings: "面談", portfolio: "Portfolio", pages: "Resource" };
+const MENU = ["crm", "portfolio", "pages"], MENU_T = { home: "ホーム", crm: "CRM", portfolio: "Portfolio", pages: "Resource" };
 const GROUP = { report: "crm", deals: "crm", companies: "crm", people: "crm", meetings: "crm" };
 const keyOf = (o, v, d) => Object.keys(o).find((k) => o[k] === v) || d;
 const it = (name, desc = "", to = "") => ({ name, desc, to });
@@ -107,7 +107,7 @@ function readHome(t) {
     const type = keyOf(TYPES, p.種類, "links"), items = [], rest = [];
     for (const x of l.slice(i)) { const m = type === "links" && /^\s*[-*] +(.+)$/.exec(x); if (!m) { rest.push(x); continue; }
       const [name, desc = "", raw = ""] = m[1].split("｜").map((c) => un(c).trim()); if (/^画面[:：]\s*ドキュメント$/.test(raw)) continue; const url = /https?:\/\/[^\s)>\]]+/.exec(raw || (/\]\(/.test(name) ? name : ""))?.[0], v = /^画面[:：]\s*(.+)$/.exec(raw);
-      items.push(it((raw === "画面:" + OLD ? now(name) : name).replace(/^\[([^\]]*)\]\(.*\)$/, "$1"), desc, url || (v ? (keyOf(VIEWS, now(v[1])) ? "view:" + keyOf(VIEWS, now(v[1])) : "") : /^(note|book):\S+$/.test(raw) ? raw : ""))); }
+      items.push(it((/^画面:(起業家ページ|投資先)$/.test(raw) ? now(name) : name).replace(/^\[([^\]]*)\]\(.*\)$/, "$1"), desc, url || (v ? (keyOf(VIEWS, now(v[1])) ? "view:" + keyOf(VIEWS, now(v[1])) : "") : /^(note|book):\S+$/.test(raw) ? raw : ""))); }
     return { type, title: title === "無題" ? "" : title, hide: p.見出し === "隠す", place: keyOf(PLACES, p.場所, "left"), shape: keyOf(SHAPES, p.形, "list"), book: p.置き場所 || "", count: Math.min(20, +p.件数 || 0) || (/^(book|recent|pinned)$/.test(type) ? 5 : 0), items, body: un(rest.join("\n")).trim() };
   }) };
 }
@@ -117,7 +117,7 @@ const personMd = (p) => `- 所属: ${one(p.org)}\n- 役割: ${one(p.role)}\n- �
 const readPerson = (n) => { const t = n.contentMarkdown || ""; return { note: n.id, name: one(n.title), org: prop(t, "所属"), role: prop(t, "役割"), contact: un(prop(t, "連絡先")).replace(/^\[([^\]]*)\]\(.*\)$/, "$1").replace(/^<(.*)>$/, "$1"), via: prop(t, "紹介者"), memo: un(part(t, "メモ")) }; };
 const ROOT = "HUBデータ";
 /* 「Resource」の以前の名前。保存済みの構成やノートブックに残っていても読めるようにする */
-const OLD = "起業家ページ", now = (x) => (x === OLD ? "Resource" : x);
+const OLD = "起業家ページ", now = (x) => (x === OLD ? "Resource" : x === "投資先" ? "Portfolio" : x);
 /* 関連リンク：会社のノートに「- 名前｜URL」で書く。サービス名はURLから判定する */
 const SERVICES = [[/^drive\.google\.com$/, "Google ドライブ"], [/^docs\.google\.com\/document/, "Google ドキュメント"], [/^docs\.google\.com\/spreadsheets/, "Google スプレッドシート"], [/^docs\.google\.com\/presentation/, "Google スライド"], [/^docs\.google\.com\/forms/, "Google フォーム"], [/^mail\.google\.com$/, "Gmail"], [/^calendar\.google\.com$/, "Google カレンダー"], [/(^|\.)smartround\.com$/, "smartround"], [/(^|\.)notion\.(so|site|com)$/, "Notion"]];
 const service = (u) => { try { const x = new URL(u), h = x.hostname; return SERVICES.find(([re]) => re.test(h) || re.test(h + x.pathname))?.[1] || h.replace(/^www\./, ""); } catch { return ""; } };
@@ -403,7 +403,7 @@ export default {
       companies() {
         const pf = view.name === "portfolio", q = (view.q || "").toLowerCase(), l = live().filter((c) => (!pf || c.stage === "投資済") && (!view.stage || c.stage === view.stage) && [c.name, c.sector, c.source, ...c.people].join(" ").toLowerCase().includes(q)), c = (pf && co(view.id)?.stage !== "投資済" ? null : co(view.id)) || l[0]; shownId = c?.id || "";
         const cards = l.map((x) => { const n = open(x.id)[0], k = checks(x).length; return card({ a: "company", id: x.id, title: x.name, text: n ? n.text : left(x)[0] ? "次：" + left(x)[0] : "未完了の宿題はありません", foot: md(last(x)), tags: [x.stage, x.sector], chip: n?.due ? dueText(n) : k ? `${k - left(x).length}/${k}` : "", late: n?.due && days(n.due) < 0, on: x === c }); }).join("");
-        const tools = pf ? searchBox("投資先を検索") : `${searchBox("社名・人名・領域で検索")}<div class="vc-chips">${["", ...STAGES].map((s) => `<button type="button" class="${(view.stage || "") === s ? "on" : ""}" data-a="stage" data-v="${s}">${s || "すべて"}</button>`).join("")}</div>`;
+        const tools = pf ? searchBox("Portfolioを検索") : `${searchBox("社名・人名・領域で検索")}<div class="vc-chips">${["", ...STAGES].map((s) => `<button type="button" class="${(view.stage || "") === s ? "on" : ""}" data-a="stage" data-v="${s}">${s || "すべて"}</button>`).join("")}</div>`;
         let body = "";
         if (c) { const o = open(c.id), dn = c.todos.filter((t) => t.done), ms = S.meetings.filter((m) => m.co === c.id);
           body = `<h1>${esc(c.name)}</h1>${props([["段階", esc(c.stage)], ["領域", esc(c.sector)], ["情報源", esc(c.source)], ["人", c.people.map((p) => `<button type="button" class="vc-a" data-a="human" data-id="${esc(p)}">${esc(p)}</button>`).join("、")], ["最後の動き", md(last(c))], ...(c.stage === "投資済" ? INVEST.map((k) => [k, k === "投資日" && /^\d{4}-\d\d-\d\d$/.test(c.invest[k]) ? md(c.invest[k]) : esc(c.invest[k])]) : [])])}
@@ -414,7 +414,7 @@ export default {
           ${checks(c).length ? `<div class="vc-sec"><h2>「${esc(c.stage)}」の間に確かめること ${checks(c).length - left(c).length}/${checks(c).length}</h2><button type="button" class="vc-all" data-a="checks">項目を編集</button></div>${checks(c).map((x) => `<div class="vc-chk"><button type="button" data-a="check" data-v="${esc(x)}" role="checkbox" aria-checked="${c.checked.includes(x)}"><i></i><span>${esc(x)}</span></button></div>`).join("")}` : ""}
           <div class="vc-sec"><h2>面談 ${ms.length}件</h2><button type="button" class="vc-all" data-a="record" data-id="${esc(c.id)}">記録する</button></div>${ms.map((m) => meeting(m)).join("") || none("まだ記録がありません")}
           <h2>段階の履歴</h2>${c.history.length ? `<ul class="vc-hist">${c.history.map((h) => { const d = dated(h); return `<li><small>${md(d.date)}</small>${esc(d.text)}</li>`; }).join("")}</ul>` : none("まだ変更はありません")}${relBox(c.name)}`; }
-        return split({ title: pf ? "投資先" : "会社", sub: `${pf ? "投資済" : "CRM"}・${l.length}社`, act: pf ? "" : plus("form", "会社を追加", 'data-v="addco"'), tools, cards, empty: q || view.stage ? "見つかりませんでした。" : pf ? "会社の段階を「投資済」にすると、ここに並びます。" : "まだ会社がありません。", bar: c && head(c.name, `${btn("record", "面談を記録", "main", `data-id="${esc(c.id)}"`)}${btn("form", "情報・段階を変更", "", 'data-v="saveco"')}${btn("copy", "AI用にコピー", "", 'data-v="co"')}${btn("note", "ノートを開く", "", `data-id="${esc(c.note)}"`)}`), body, picked: !!co(view.id) });
+        return split({ title: pf ? "Portfolio" : "会社", sub: `${pf ? "投資済" : "CRM"}・${l.length}社`, act: pf ? "" : plus("form", "会社を追加", 'data-v="addco"'), tools, cards, empty: q || view.stage ? "見つかりませんでした。" : pf ? "会社の段階を「投資済」にすると、ここに並びます。" : "まだ会社がありません。", bar: c && head(c.name, `${btn("record", "面談を記録", "main", `data-id="${esc(c.id)}"`)}${btn("form", "情報・段階を変更", "", 'data-v="saveco"')}${btn("copy", "AI用にコピー", "", 'data-v="co"')}${btn("note", "ノートを開く", "", `data-id="${esc(c.note)}"`)}`), body, picked: !!co(view.id) });
       },
       portfolio: () => V.companies(),
       meetings() {

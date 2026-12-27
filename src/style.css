@@ -45,3 +45,17 @@ footer{display:flex;gap:6px 16px;flex-wrap:wrap;padding-block:44px 16px;font-siz
 .day a{display:block;padding:6px 0}.day div small{margin-top:-4px}footer{align-items:center}footer a{display:inline-flex;align-items:center;min-height:40px}.count{min-height:40px;display:inline-flex;align-items:center}
 .q summary{justify-content:space-between;gap:12px}.q summary::-webkit-details-marker{display:none}.q summary::after{content:"";flex:none;width:8px;height:8px;margin:0 6px;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(45deg)}.q[open] summary::after,.q details[open] summary::after{transform:rotate(225deg)}
 @media(max-width:719px){.page{padding-block:20px 12px}.sec{margin-top:26px}#top>.in{min-height:52px}h1{font-size:25px}.course{margin-top:0}.course .btn,.row .btn.main{width:100%}footer{padding-top:30px}}
+/* 読みやすさの決まり：文字は14px以上（基準16px）、押す部分は44px以上、線と文字の明暗差を強く。
+   デジタル庁デザインシステムの考え方を参考に、色はそのままで作成 */
+:root{--sub:light-dark(#4d5465,#b4bac8);--line:light-dark(#b4b9c4,#4b5260);--edge:light-dark(#6b7280,#8b93a3)}
+body{font-size:16px;font-family:"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic UI",Meiryo,system-ui,sans-serif}b,h1,h2,.logo{font-weight:700}
+small,.sub,.count,.sec a,.chips a,.keep,.back,#admin,.day>span,.bar,.steps i,#msg,.body table,.badge,.num,.crumb,footer,.day .btn{font-size:14px}
+.sec a,.back,#admin a{text-decoration:underline;text-underline-offset:4px}.btn{min-height:48px;border-radius:8px;border-color:var(--edge);font-size:16px;font-weight:700}.day .btn{min-height:44px;font-size:14px}.chips a{min-height:44px;border-radius:8px;color:var(--ink)}.chips .on{color:var(--bg)}#admin select,.logo{min-height:44px}.logo{display:inline-flex;align-items:center}#admin .in{min-height:48px}.count,footer a{min-height:44px}
+.cover em{font-size:14px;opacity:1;font-weight:700}.cover .art{inset:9% 0 auto;height:48%}.lead .cover em,.course .cover em{font-size:16px}nav a{font-size:14px;letter-spacing:-.03em}nav .on{box-shadow:inset 0 4px 0 var(--acc)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #ffd43d}
+@media(max-width:379px){nav a{letter-spacing:-.07em}}@media(max-width:350px){nav a{font-size:12px}}
+@media(min-width:720px){nav a{font-size:16px;letter-spacing:0}nav .on{box-shadow:none}}
+#main:focus,#main:focus-visible{outline:none;box-shadow:none;border-radius:0}.cover i{font-size:14px!important}#admin a,#admin button,.back,.day a{min-height:44px}.day a{display:grid;align-content:center}
+#admin .in{gap:8px}#admin .in>:first-child{letter-spacing:-.02em}
+@media(min-width:720px){nav a{min-height:44px!important}}
+.tree a:not(.back),.tree summary{min-height:44px}.here button{min-height:44px;font-size:14px}.body pre{font-size:14px}

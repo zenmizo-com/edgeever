@@ -97,7 +97,7 @@ const hits=()=>{const w=ui.q.trim().toLowerCase().split(/\s+/).filter(Boolean);i
 const at=()=>{let r=[];try{r=location.hash.replace(/^#\/?/,"").split("/").map(decodeURIComponent)}catch{}return[r[0]&&Object.hasOwn(views,r[0])?r[0]:"home",r.slice(1).join("/")]};
 function render(){
  const[v,x]=at(),cur=v==="home"?"":v==="post"?"":v;
- $("#admin").innerHTML=admin?`<div class="in"><span>${ui.as?esc(ui.asName)+"さんの見え方":"管理者として全件を表示中"}</span><span class="acts"><select id="as" aria-label="見え方を確かめる"><option value="">全件</option>${people.filter(p=>p.active).map(p=>`<option value="${esc(p.email)}" ${p.email===ui.as?"selected":""}>${esc(label(p))}</option>`).join("")}</select><a href="${HUB}" target="_blank" rel="noopener">HUBで編集</a></span></div>`:"";
+ $("#admin").innerHTML=admin?`<div class="in"><span>${ui.as?esc(ui.asName)+"さんの見え方":"管理者：全件を表示"}</span><span class="acts"><select id="as" aria-label="見え方を確かめる"><option value="">全件</option>${people.filter(p=>p.active).map(p=>`<option value="${esc(p.email)}" ${p.email===ui.as?"selected":""}>${esc(label(p))}</option>`).join("")}</select><a href="${HUB}" target="_blank" rel="noopener">HUBで編集</a></span></div>`:"";
  const dot={new:by(...LEARN,"notice").some(isNew),event:coming().some(isNew)};
  $("#top").innerHTML=`<div class="in"><a class="logo" href="#/">Resource</a><nav aria-label="メニュー">${TABS.map(([k,t,d])=>`<a href="#/${k}" class="${v!=="post"&&cur===k?"on":""} ${dot[k]?"dot":""}" ${v!=="post"&&cur===k?'aria-current="page"':""}>${icon(d)}<span>${t}</span></a>`).join("")}</nav><span class="tools"><a href="#/search" aria-label="検索">${icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4")}</a><a href="#/saved" aria-label="あとで読む">${icon(MARK)}</a></span></div>`;
  if(!ready)return;

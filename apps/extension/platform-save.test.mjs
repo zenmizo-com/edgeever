@@ -129,7 +129,7 @@ const harness = (options = {}) => {
         onMessage(message, { id: chrome.runtime.id, tab: { id: 7 }, frameId: 0, url: options.senderUrl || currentUrl }, () => {});
       },
     },
-    storage: { local: { get: async () => ({ instanceUrl: "https://edgeever.test", token: options.missingConfig ? "" : "test-token", notebookId: "" }) } },
+    storage: { local: { get: async () => ({ instanceUrl: options.missingConfig ? "" : "https://edgeever.test", token: "test-token", notebookId: "" }) } },
     permissions: { contains: async () => !options.denyInstance },
     declarativeNetRequest: { updateSessionRules:async update=>{
       calls.imageRules.push(update);

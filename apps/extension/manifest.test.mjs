@@ -15,6 +15,7 @@ describe("extension manifests", () => {
       expect(manifest.version).toBe(extensionPackage.version);
       expect(manifest.permissions).toEqual(["activeTab", "contextMenus", "scripting", "storage", "declarativeNetRequestWithHostAccess"]);
       expect(manifest.host_permissions).toEqual([
+        "https://edgeever.zenmizo.workers.dev/*",
         "https://*.doubanio.com/*",
         "https://mmbiz.qpic.cn/*",
         "https://cdnfile.sspai.com/*",

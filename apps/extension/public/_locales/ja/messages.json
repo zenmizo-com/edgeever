@@ -96,7 +96,7 @@
     "message": "HUB URL"
   },
   "tokenPlaceholder": {
-    "message": "HUBの設定で作成します"
+    "message": "空欄なら、HUBにログイン中のブラウザで保存します"
   },
   "defaultNotebook": {
     "message": "既定のノートブック"
@@ -864,5 +864,8 @@
   },
   "accessLoginRequired": {
     "message": "HUBのログインが切れています。HUBを開いてログインしてから、もう一度保存してください。"
+  },
+  "tokenLabel": {
+    "message": "APIトークン（空欄でよい）"
   }
 }

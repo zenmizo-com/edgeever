@@ -96,7 +96,7 @@
     "message": "Adres URL instancji HUB"
   },
   "tokenPlaceholder": {
-    "message": "Utwórz go w ustawieniach HUB"
+    "message": "Leave empty to use this browser’s HUB sign-in"
   },
   "defaultNotebook": {
     "message": "Domyślny notatnik"
@@ -864,5 +864,8 @@
   },
   "accessLoginRequired": {
     "message": "Your HUB sign-in has expired. Open HUB, sign in, and try again."
+  },
+  "tokenLabel": {
+    "message": "API token (optional)"
   }
 }

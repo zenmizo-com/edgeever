@@ -304,7 +304,7 @@ export const showFeedback = async (
 
 export const ensureClipperReady = async () => {
   const settings = await getSettings();
-  if (!settings.instanceUrl || !settings.token) {
+  if (!settings.instanceUrl) {
     throw new ClipperError("completePluginConfiguration");
   }
   const granted = await chrome.permissions.contains({ origins: [getInstancePermissionPattern(settings.instanceUrl)] });

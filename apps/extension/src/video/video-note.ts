@@ -2,7 +2,7 @@ import { buildAiDirectProviderRequest, extractAiDirectStreamDelta } from "@edgee
 import { consumeProviderEventStream } from "@edgeever/shared/provider-event-stream";
 import { normalizeVideoOutline, parseVideoOutlineModelText } from "@edgeever/shared/video-outline";
 import { clipMemoTitle } from "../clip-title";
-import { instanceFetch, normalizeInstanceUrl } from "../extension";
+import { authHeaders, instanceFetch, normalizeInstanceUrl } from "../extension";
 import { chunkTranscript, formatTimestamp, sectionsFromOutline } from "./transcript";
 import type {
   OutlineAttempt,
@@ -198,7 +198,7 @@ export const postVideoOutline = async (
     const response = await instanceFetch(`${normalizeInstanceUrl(settings.instanceUrl)}/api/v1/ai/video-outline/prepare`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${settings.token}`,
+        ...authHeaders(settings),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),

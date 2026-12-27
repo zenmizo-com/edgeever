@@ -96,7 +96,7 @@
     "message": "HUB 实例地址"
   },
   "tokenPlaceholder": {
-    "message": "从 HUB 设置中创建"
+    "message": "Leave empty to use this browser’s HUB sign-in"
   },
   "defaultNotebook": {
     "message": "默认笔记本"
@@ -864,5 +864,8 @@
   },
   "accessLoginRequired": {
     "message": "Your HUB sign-in has expired. Open HUB, sign in, and try again."
+  },
+  "tokenLabel": {
+    "message": "API token (optional)"
   }
 }

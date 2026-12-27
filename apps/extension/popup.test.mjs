@@ -84,7 +84,7 @@ test("instance permission omits nonstandard ports while connection keeps the con
 
 test("missing configuration never requests permissions or capture", async () => {
   await withChrome({}, async () => {
-    await expect(captureCurrentPage({ ...settings, token: "" })).rejects.toThrow("completePluginConfiguration");
+    await expect(captureCurrentPage({ ...settings, instanceUrl: "" })).rejects.toThrow("completePluginConfiguration");
   });
 });
 

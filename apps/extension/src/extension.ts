@@ -22,9 +22,13 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 // expired login (a redirect to the sign-in page) instead of a parse error.
 export const instanceFetch = async (url: string, init?: RequestInit) => {
   const response = await fetch(url, { ...init, credentials: "include", redirect: "manual" });
-  if (response.type === "opaqueredirect") throw new Error(t("accessLoginRequired"));
+  if (response.type === "opaqueredirect" || (response.status === 401 && !new Headers(init?.headers).has("Authorization"))) throw new Error(t("accessLoginRequired"));
   return response;
 };
+
+// Without a token, HUB accepts the session of the browser that is signed in.
+export const authHeaders = (settings: { token: string }): Record<string, string> =>
+  settings.token ? { Authorization: `Bearer ${settings.token}` } : {};
 
 const isInboxNotebook = (notebook: { id: string; slug?: string | null }) =>
   notebook.slug === "inbox" || notebook.id === "nb_inbox" || notebook.id.endsWith("_inbox");
@@ -75,14 +79,14 @@ export const requestInstancePermission = async (instanceUrl: string) => {
 
 export const edgeEverRequest = async <T>(settings: ExtensionSettings, path: string, init?: RequestInit): Promise<T> => {
   const instanceUrl = normalizeInstanceUrl(settings.instanceUrl);
-  if (!instanceUrl || !settings.token) {
+  if (!instanceUrl) {
     throw new Error(t("missingSettingsDetails"));
   }
 
   const response = await instanceFetch(`${instanceUrl}${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${settings.token}`,
+      ...authHeaders(settings),
       "Content-Type": "application/json",
       ...init?.headers,
     },
@@ -103,13 +107,13 @@ export const edgeEverFormRequest = async <T>(
   signal?: AbortSignal,
 ): Promise<T> => {
   const instanceUrl = normalizeInstanceUrl(settings.instanceUrl);
-  if (!instanceUrl || !settings.token) {
+  if (!instanceUrl) {
     throw new Error(t("missingSettingsDetails"));
   }
 
   const response = await instanceFetch(`${instanceUrl}${path}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${settings.token}` },
+    headers: authHeaders(settings),
     body: form,
     signal,
   });

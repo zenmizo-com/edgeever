@@ -39,15 +39,17 @@ const rich=t=>{let h="",l="",tb=[],pre=null;const end=()=>{if(l){h+=`</${l}>`;l=
   if(/^\s*\|.*\|\s*$/.test(x)){if(!tb.length)end();tb.push(x);continue}if(tb.length)end();
   if(m=/^(#{1,6})\s+(.+)/.exec(x)){end();const n=m[1].length<3?2:3;h+=`<h${n}>${inline(m[2])}</h${n}>`}else if(/^\s*(---+|\*\*\*+)\s*$/.test(x)){end();h+="<hr>"}else if(/^\s*[-*+]\s*$/.test(x))continue;else if(m=/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(.+)/.exec(x))li("ul",m[1]);else if(m=/^\s*\d+[.)]\s+(.+)/.exec(x))li("ol",m[1]);else if(m=/^\s*>\s?(.*)/.exec(x)){if(m[1].trim())li("blockquote",m[1])}else{end();const p=inline(x);if(p.trim())h+=`<p>${p}</p>`}}if(pre)h+=`<pre>${esc(pre.join("\n"))}</pre>`;end();return h};
 const words=p=>un(p.body||"").replace(/!?\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/^[#>\s*+-]+/gm,"").replace(/^\s*\|?[\s:|-]+\|?\s*$/gm,"").replace(/[*`|]/g," ").replace(/\s+/g," ").trim();
+/* 抜粋は、見出し・表・箇条書きを除いた書き出しだけ */
+const intro=p=>words({body:String(p.body||"").split("\n").filter(x=>!/^\s*(#|\||>|[-*+]\s|\d+[.)]\s|```)/.test(x)).join("\n")}).slice(0,110);
 const mins=p=>Math.max(1,Math.round(words(p).length/500));
-/* 表紙：画像を用意しなくても、題名とシリーズから自動で作る */
+/* 表紙：画像を用意しなくても、種類とシリーズから自動で作る。題名はすぐ下に出るので、ここには書かない */
 const tone=s=>[...String(s)].reduce((n,c)=>(n*31+c.codePointAt(0))>>>0,7)%6;
 const ART={article:'<path d="M200 30h90M200 48h90M200 66h64"/>',doc:'<path d="M214 18h52l22 22v66h-74zM266 18v22h22"/>',video:'<circle cx="250" cy="60" r="34"/><path d="M241 45l24 15-24 15z"/>',notice:'<path d="M212 50v22h16l34 20V30l-34 20zM274 46c8 8 8 22 0 30"/>',event:'<path d="M212 30h76v66h-76zM212 48h76M230 20v18M270 20v18"/>',guide:'<path d="M210 20h64l14 14v74h-78zM226 48h44M226 64h44M226 80h28"/>',series:'<path d="M204 34h62v72h-62zM216 24h62v72M228 14h62v72"/>'};
-const cover=(p,big)=>{const v=p.kind==="video"&&video(p.url),t=tone(p.theme||p.kind);return `<span class="cover t${t} ${big?"big":""}" aria-hidden="true">${v?.img?`<img src="${v.img}" alt="" loading="lazy">${icon("M8 5l11 7-11 7z").replace("<svg",'<svg class="play"')}`:`<svg class="art" viewBox="0 0 320 180" preserveAspectRatio="xMaxYMin slice">${ART[p.kind]||""}</svg><em>${p.kind==="series"?"シリーズ":p.kind==="guide"&&p.theme===p.title?"ガイド":esc(p.theme||KIND[p.kind]||"")}</em><strong>${esc(p.title)}</strong>`}${p.count?`<i>${p.count}本</i>`:""}</span>`};
+const cover=(p,big)=>{const v=p.kind==="video"&&video(p.url),t=tone(p.theme||p.kind);return `<span class="cover t${t} ${big?"big":""}" aria-hidden="true">${v?.img?`<img src="${v.img}" alt="" loading="lazy">${icon("M8 5l11 7-11 7z").replace("<svg",'<svg class="play"')}`:`<svg class="art" viewBox="190 8 120 104">${ART[p.kind]||""}</svg><em>${p.kind==="series"?"シリーズ":p.kind==="guide"?"ガイド":esc(p.theme||KIND[p.kind]||"")}</em>`}${p.count?`<i>${p.count}本</i>`:""}</span>`};
 const to=p=>`#/${p.kind==="guide"?"guide":"post"}/${encodeURIComponent(p.id)}`,whom=p=>admin&&!ui.as?(p.audience?.length?"限定："+p.audience.map(e=>label(person(e))).join("、"):""):p.only?"あなた宛て":"";
 const meta=p=>p.kind==="guide"?esc(["ガイド",p.theme,...chapters(p)].join(" / ")):[KIND[p.kind],p.kind==="event"?`${md(p.date)}（${wd(p.date)}）${p.time||""}`:ago(p.date),p.kind==="article"&&"約"+mins(p)+"分",whom(p)].filter(Boolean).map(esc).join("・");
 const isNew=p=>unread(p)&&p.kind!=="qa"&&p.kind!=="guide"&&!(p.kind==="event"&&p.date<today());
-const NEW='<span class="new">未読</span>';
+const NEW='<span class="new" role="img" aria-label="未読"></span>';
 const card=p=>`<a class="card" href="${to(p)}">${cover(p)}<b>${isNew(p)?NEW:""}${esc(p.title)}</b><small>${meta(p)}</small></a>`;
 const row=p=>`<a class="line" href="${to(p)}"><span><b>${isNew(p)?NEW:""}${esc(p.title)}</b><small>${meta(p)}</small></span>${icon("M9 5l7 7-7 7")}</a>`;
 const bar=(n,a)=>`<span class="bar" role="img" aria-label="${a}本中${n}本を読みました"><i><i style="width:${a?n/a*100:0}%"></i></i>${n}/${a}</span>`;
@@ -70,7 +72,7 @@ const views={
   ${sec("お知らせ",no.length?"new/notice":"")}${no.map(row).join("")||none("お知らせはまだありません。")}</aside></div></div>`},
  new(k){const all=newest(by(...LEARN,"notice")),ks=[...new Set(all.map(p=>p.kind))],a=k?all.filter(p=>p.kind===k):all,[f,...r]=a;
   return `<div class="in page"><h1>新着</h1>${ks.length>1?`<div class="chips">${["",...ks].map(x=>`<a href="#/new${x?"/"+x:""}" ${(k||"")===x?'class="on" aria-current="true"':""}>${KIND[x]||"すべて"}</a>`).join("")}</div>`:""}
-  ${f?`<a class="lead" href="${to(f)}">${cover(f,1)}<span><small>${meta(f)}</small><strong>${isNew(f)?NEW:""}${esc(f.title)}</strong><span class="text">${esc(words({body:String(f.body||"").split("\n").filter(x=>!/^\s*#/.test(x)).join("\n")}).slice(0,110))}</span></span></a><div class="cards wide">${r.map(card).join("")}</div>`:none("まだありません。")}</div>`},
+  ${f?`<a class="lead" href="${to(f)}">${cover(f,1)}<span><small>${meta(f)}</small><strong>${isNew(f)?NEW:""}${esc(f.title)}</strong><span class="text">${esc(intro(f))}</span></span></a><div class="cards wide">${r.map(card).join("")}</div>`:none("まだありません。")}</div>`},
  learn(name){const ss=series(),s=name&&ss.find(x=>x.name===name),rest=learn().filter(p=>!p.theme?.trim());
   if(name){if(!s)return lost();const nx=s.l.find(unread);return `<div class="in page"><a class="back" href="#/learn">シリーズ</a><div class="course">${cover({kind:"series",title:s.name,theme:s.name,count:s.l.length},1)}<div><h1>${esc(s.name)}</h1>${bar(s.n,s.l.length)}${nx?`<a class="btn main" href="${to(nx)}">${s.n?"続きから読む":"最初から読む"}</a>`:"<p class=\"sub\">すべて読みました</p>"}</div></div><ol class="steps">${s.l.map((p,i)=>`<li><a href="${to(p)}"><i class="${unread(p)?"":"ok"}">${unread(p)?i+1:icon("M5 12l5 5L19 7")}</i><span><b>${esc(p.title)}</b><small>${meta(p)}</small></span></a></li>`).join("")}</ol></div>`}
   return `<div class="in page"><h1>シリーズ</h1>${ss.length?`<div class="cards wide">${ss.map(course).join("")}</div>`:none("シリーズはまだありません。")}${rest.length?sec("そのほかの記事・資料")+`<div class="cards wide">${rest.map(card).join("")}</div>`:""}</div>`},

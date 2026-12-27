@@ -98,11 +98,11 @@ const homeDefault = () => ({ name: "HUB", sub: "Knowledge & Workspace", menu: [.
 ] });
 const cell = (v) => one(v).replace(/｜/g, "／");
 const toMd = (to) => (to.startsWith("view:") ? "画面:" + VIEWS[to.slice(5)] : to);
-const homeMd = (h) => `ホームの構成です。ホームの「編集」から変えられます。このノートを直接直しても反映されます。\n\n- 名前: ${one(h.name)}\n- 説明: ${one(h.sub)}\n- メニュー: ${h.menu.map((k) => MENU_T[k]).join("、")}\n${h.google ? `- Google: ${h.google}\n` : ""}\n${h.blocks.map((b) => `## ${one(b.title) || "無題"}\n\n- 種類: ${TYPES[b.type]}\n- 場所: ${PLACES[b.place]}\n${b.hide ? "- 見出し: 隠す\n" : ""}${b.type === "links" ? `- 形: ${SHAPES[b.shape]}\n` : ""}${b.book ? `- 置き場所: ${one(b.book)}\n` : ""}${b.count ? `- 件数: ${b.count}\n` : ""}${b.items.map((x) => `- ${cell(x.name)}｜${cell(x.desc)}｜${toMd(x.to)}\n`).join("")}${b.body.trim() ? `\n${deep(b.body)}\n` : ""}`).join("\n")}`;
+const homeMd = (h) => `ホームの構成です。ホームの「編集」から変えられます。このノートを直接直しても反映されます。\n\n- 名前: ${one(h.name)}\n- 説明: ${one(h.sub)}\n- メニュー: ${h.menu.map((k) => MENU_T[k]).join("、")}\n${h.google ? `- Google: ${h.google}\n` : ""}${h.side ? "- 左の一覧にHUBデータ: 出す\n" : ""}\n${h.blocks.map((b) => `## ${one(b.title) || "無題"}\n\n- 種類: ${TYPES[b.type]}\n- 場所: ${PLACES[b.place]}\n${b.hide ? "- 見出し: 隠す\n" : ""}${b.type === "links" ? `- 形: ${SHAPES[b.shape]}\n` : ""}${b.book ? `- 置き場所: ${one(b.book)}\n` : ""}${b.count ? `- 件数: ${b.count}\n` : ""}${b.items.map((x) => `- ${cell(x.name)}｜${cell(x.desc)}｜${toMd(x.to)}\n`).join("")}${b.body.trim() ? `\n${deep(b.body)}\n` : ""}`).join("\n")}`;
 const BPROP = /^\s*[-*] (種類|場所|見出し|形|置き場所|件数)[:：][ \t]*(.*)$/;
 function readHome(t) {
   const cut = t.split(/^##[ \t]+/m), top = cut.shift(), menu = prop(top, "メニュー"), pick = menu.split(/[、,]/).map((x) => keyOf(MENU_T, now(x.trim()))).filter((k) => MENU.includes(k));
-  return { name: prop(top, "名前") || "HUB", sub: prop(top, "説明"), google: mails(prop(top, "Google"))[0] || "", menu: pick.length ? [...new Set(pick)] : menu === "なし" ? [] : [...MENU], blocks: cut.map((s) => {
+  return { name: prop(top, "名前") || "HUB", sub: prop(top, "説明"), google: mails(prop(top, "Google"))[0] || "", side: prop(top, "左の一覧にHUBデータ") === "出す", menu: pick.length ? [...new Set(pick)] : menu === "なし" ? [] : [...MENU], blocks: cut.map((s) => {
     const l = s.split("\n"), title = un(l.shift()).trim(), p = {}; let i = 0; for (; i < l.length; i++) { const m = BPROP.exec(l[i]); if (m) p[m[1]] = un(m[2]).trim(); else if (l[i].trim()) break; }
     const type = keyOf(TYPES, p.種類, "links"), items = [], rest = [];
     for (const x of l.slice(i)) { const m = type === "links" && /^\s*[-*] +(.+)$/.exec(x); if (!m) { rest.push(x); continue; }
@@ -502,7 +502,7 @@ export default {
       guide: () => { const places = S.shelfs.filter((x) => x.nb && x.depth < 5), k = draft.what; return `${field("what", "作るもの", "select", [["book", "ガイド（1冊）"], ...(places.length ? [["chapter", "章"], ["page", "ページ"]] : [])])}${field("name", "名前")}${k === "book" ? "" : field("parent", "場所", "select", places.map((x) => [x.nb, "　".repeat(x.depth) + x.name]))}<div class="vc-row">${btn("saveguide", busy ? "作成中…" : "作る", "main", busy ? "disabled" : "")}</div>${none(k === "page" ? "下書きで作ります。書けたら目次の「公開対象にする」を押してください。" : k === "chapter" ? "章は、中にページができるとユーザー側に出ます。" : "公開するまで、ユーザーには見えません。")}`; },
       touch: () => `<div class="vc-two">${field("date", "日付", "date")}${field("how", "方法", "select", (HOWS.includes(draft.how) ? HOWS : [draft.how, ...HOWS]).map((x) => [x, x]))}</div>${field("who", "相手")}${field("text", "内容", "area")}<div class="vc-row">${btn("savetouch", "保存する", "main")}${draft.was ? btn("deltouch", sure ? "もう一度押すと削除" : "削除", "del") : ""}</div>${none("面談は「面談を記録」から書くと、事実と所感を分けて残せます。")}`,
       colink: () => `${field("url", "URL", "url")}${field("name", "名前（空ならサービス名）")}<div class="vc-row">${btn("savelink", "保存する", "main")}${draft.was ? btn("dellink", sure ? "もう一度押すと削除" : "削除", "del") : ""}</div>${none("リンク先の中身は、HUBには写しません。開ける人もリンク先の設定のままです。")}`,
-      homeset: () => `${field("name", "名前")}${field("sub", "説明")}${field("google", "使うGoogleアカウント", "email")}${none("アカウントを使い分けている場合だけ、メールアドレスを入れてください。「メールを書く」「予定を作る」がそのアカウントで開きます。")}<h2>上のメニューに出すもの</h2>${MENU.map((k) => `<div class="vc-chk"><button type="button" data-a="menu" data-v="${k}" role="checkbox" aria-checked="${draft.menu.includes(k)}"><i></i><span>${MENU_T[k]}</span></button></div>`).join("")}<div class="vc-row">${btn("savehomeset", "保存する", "main")}${btn("homenote", "ノートで直接編集")}${btn("resethome", sure ? "もう一度押すと最初の構成に戻す" : "最初の構成に戻す", "del")}</div>`,
+      homeset: () => `${field("name", "名前")}${field("sub", "説明")}${field("google", "使うGoogleアカウント", "email")}${none("アカウントを使い分けている場合だけ、メールアドレスを入れてください。「メールを書く」「予定を作る」がそのアカウントで開きます。")}<h2>上のメニューに出すもの</h2>${MENU.map((k) => `<div class="vc-chk"><button type="button" data-a="menu" data-v="${k}" role="checkbox" aria-checked="${draft.menu.includes(k)}"><i></i><span>${MENU_T[k]}</span></button></div>`).join("")}<h2>左の一覧</h2><div class="vc-chk"><button type="button" data-a="side" role="checkbox" aria-checked="${!!draft.side}"><i></i><span>「HUBデータ」（会社・面談・人物・Resourceの記録）も出す<small> 普段は隠れています</small></span></button></div><div class="vc-row">${btn("savehomeset", "保存する", "main")}${btn("homenote", "ノートで直接編集")}${btn("resethome", sure ? "もう一度押すと最初の構成に戻す" : "最初の構成に戻す", "del")}</div>`,
       block: () => { const d = draft, l = d.type === "links", n = d.items.length;
         return `${field("title", "見出し")}<div class="vc-two">${field("type", "種類", "select", Object.entries(TYPES))}${field("place", "場所", "select", Object.entries(PLACES))}</div><div class="vc-two">${field("show", "見出しの表示", "select", [["1", "出す"], ["", "隠す"]])}${l ? field("shape", "並べ方", "select", Object.entries(SHAPES)) : d.type === "text" ? "" : field("count", "件数", "select", [3, 5, 7, 10, 15, 20].map((x) => [String(x), x + "件"]))}</div>
         ${l || d.type === "book" ? field("book", l ? "新しいページの置き場所" : "表示するノートブック", "select", [["", "見出しと同じ名前のノートブック"], ...(d.book && !S.books.some((b) => b.id === d.book) ? [[d.book, d.book]] : []), ...bookOpts()]) : ""}
@@ -601,8 +601,8 @@ export default {
       savelink() { const u = draft.url.trim(); if (!/^https:\/\/[^\s<>()\[\]｜]+$/.test(u) || !service(u)) return say("URLを https:// から入れてください"); const w = draft.was; if (co(cid()).links.some((x) => x.url === u && x.url !== w?.url)) return say("同じURLがすでにあります"); return setLink(w, `- ${cell(draft.name) || service(u)}｜${u}`)(); },
       dellink() { if (!sure) { sure = 1; return drawForm(); } sure = 0; return setLink(draft.was, "")(); },
       edit() { const e = !view.edit; go({ name: "home", ...(e ? { edit: 1 } : {}) }); }, up: (e) => shift(+e.dataset.v, -1), downb: (e) => shift(+e.dataset.v, 1),
-      homeset: () => openForm("homeset", { name: S.home.name, sub: S.home.sub, google: S.home.google || "", menu: [...S.home.menu] }), menu(e) { const k = e.dataset.v; draft.menu = MENU.filter((x) => (x === k) !== draft.menu.includes(x)); drawForm(); },
-      async savehomeset() { const d = draft; if (!d.name?.trim()) return say("名前を入れてください"); if (d.google?.trim() && mails(d.google)[0] !== d.google.trim().toLowerCase()) return say("Googleアカウントのメールアドレスを確認してください"); await closeForm(); layout(null, { name: one(d.name), sub: one(d.sub), menu: d.menu, google: mails(d.google)[0] || "" }); },
+      homeset: () => openForm("homeset", { name: S.home.name, sub: S.home.sub, google: S.home.google || "", side: !!S.home.side, menu: [...S.home.menu] }), side() { draft.side = !draft.side; drawForm(); }, menu(e) { const k = e.dataset.v; draft.menu = MENU.filter((x) => (x === k) !== draft.menu.includes(x)); drawForm(); },
+      async savehomeset() { const d = draft; if (!d.name?.trim()) return say("名前を入れてください"); if (d.google?.trim() && mails(d.google)[0] !== d.google.trim().toLowerCase()) return say("Googleアカウントのメールアドレスを確認してください"); await closeForm(); layout(null, { name: one(d.name), sub: one(d.sub), menu: d.menu, google: mails(d.google)[0] || "", side: !!d.side }); tidy(); },
       async resethome() { if (!sure) { sure = 1; return drawForm(); } const h = homeDefault(); await closeForm(); sure = 0; layout(h.blocks, h); },
       async homenote() { await closeForm(); if (!S.homeNote) await db.saveHome(S.home); await ctx.ui.openNote(await db.noteId(S.homeNote)); },
       addblock: () => openForm("block", { at: null, title: "", type: "links", place: "left", show: "1", shape: "list", count: "5", book: "", body: "", items: [blankItem()] }),
@@ -738,7 +738,7 @@ export default {
       },
     };
     /* 画面移動はすぐ実行、書き込みは順番に。待つ間に画面が変わって消えたボタンは実行しない（二重保存も防ぐ） */
-    const NOW = /^(go|stage|company|record|note|more|form|week|next|copy|pick|sel|back|meeting|post|book|visit|viewas|newpage|editpage|newperson|editperson|to|pagenote|edit|up|downb|homeset|menu|addblock|editblock|itemadd|itemdel|itemup|itemdown|hit|link|passed|cotab|cokind|newtouch|edittouch|newfolder|googles|newguide|theme|pickit|newlink|editlink|notice|human|newhuman|edithuman)$/, inside = (el) => !!(root?.contains(el) || froot?.contains(el)); let queue = Promise.resolve();
+    const NOW = /^(go|stage|company|record|note|more|form|week|next|copy|pick|sel|back|meeting|post|book|visit|viewas|newpage|editpage|newperson|editperson|to|pagenote|edit|up|downb|homeset|menu|side|addblock|editblock|itemadd|itemdel|itemup|itemdown|hit|link|passed|cotab|cokind|newtouch|edittouch|newfolder|googles|newguide|theme|pickit|newlink|editlink|notice|human|newhuman|edithuman)$/, inside = (el) => !!(root?.contains(el) || froot?.contains(el)); let queue = Promise.resolve();
     const act = async (el) => { try { await A[el.dataset.a](el); if (!NOW.test(el.dataset.a)) soon(); } catch (x) { ctx.logger?.error(el.dataset.a, x); say(x?.code === "NOTE_CONFLICT" ? "開いているノートの保存が終わってから、もう一度押してください" : "うまくいきませんでした。入力内容は残っています"); draw(); } };
     /* 押している間に画面が作り直されると click が届かないので、離した時点で同じボタンを探して補う */
     let press = null, seekTimer = 0;
@@ -764,13 +764,26 @@ export default {
     off.push(ctx.commands.register({ id: "record", title: "VC台帳：面談を記録", async run() { await db.load(); if (!S.ready) return ctx.ui.panels.open("vc"); await startRecord(""); } }));
     off.push(ctx.events.on("workspace.synced", (e) => e.changed && soon()), ...["note.created", "note.updated", "note.deleted"].map((k) => ctx.events.on(k, () => soon())));
     /* スマホ：本体の下の「ホーム」はノート一覧なので、起動したらHUBのホームを開き、一覧からは丸いボタンで戻れるようにする */
+    const shelf = document.createElement("style"), SIDE = "vc-core:side"; let tidied = 0, rowSel = "", sideOn = false;
+    async function tidy() {
+      try {
+        tidied = Date.now(); if (S.ready) try { localStorage.setItem(SIDE, S.home.side ? "1" : ""); } catch {}
+        let show = !!S.home.side; if (!S.ready) try { show = localStorage.getItem(SIDE) === "1"; } catch {}
+        const id = (await ctx.notebooks.list()).find((x) => x.name === ROOT && !x.parentId)?.id;
+        sideOn = show; rowSel = id ? `[data-notebook-id="${CSS.escape(id)}"]` : ""; shelf.textContent = id && !show ? `[data-notebook-tree]>div:has(>${rowSel}){display:none}` : "";
+      } catch (e) { ctx.logger?.warn("tidy", e); }
+    }
     const small = matchMedia("(max-width: 1023px)"), seen = (e) => !!e && e.getClientRects().length > 0, hubBtn = document.createElement("button");
     hubBtn.type = "button"; hubBtn.className = "vc-hub"; hubBtn.hidden = true; hubBtn.setAttribute("aria-label", "HUBのホームを開く"); hubBtn.innerHTML = `${icon("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z")}HUB`;
     hubBtn.addEventListener("click", () => { hubBtn.hidden = true; if (root && !away) go({ name: "home" }); else view = { name: "home" }; ctx.ui.panels.open("vc"); }); document.body.append(hubBtn);
     const watch = () => { hubBtn.hidden = !small.matches || !!root?.isConnected || !!document.querySelector("[role=dialog],[role=menu]") || ![...document.querySelectorAll("nav")].some((n) => seen(n) && getComputedStyle(n).position === "fixed"); };
-    const watcher = setInterval(watch, 400); off.push(() => { clearInterval(watcher); hubBtn.remove(); });
+    /* 会社や面談の記録はHUBの画面から開くので、左の一覧には出さない。ノートそのものは変えない */
+    document.head.append(shelf); off.push(() => shelf.remove()); tidy(); off.push(ctx.events.on("workspace.synced", () => tidy()));
+    /* 作った直後のノートブックは、同期が終わると番号が変わる。一覧に見当たらなければ探し直す */
+    const chase = () => { const t = document.querySelector("[data-notebook-tree]"); if (t && Date.now() - tidied > 1500 && ((S.ready && sideOn !== !!S.home.side) || (!sideOn && !(rowSel && t.querySelector(rowSel))))) tidy(); };
+    const watcher = setInterval(() => { watch(); chase(); }, 400); off.push(() => { clearInterval(watcher); hubBtn.remove(); });
     if (small.matches && location.pathname === "/" && !seen(document.querySelector(".ProseMirror"))) setTimeout(() => Promise.resolve(ctx.ui.panels.open("vc")).catch((e) => ctx.logger?.warn("open", e)), 0);
-    db.load().then(badge).catch(() => {});
+    db.load().then(() => { badge(); tidy(); }).catch(() => {});
     return () => { styleEl.remove(); hush(); clearTimeout(findTimer); clearTimeout(timer); clearTimeout(leave); off.forEach((f) => f?.()); nav.dispose(); };
   },
 };

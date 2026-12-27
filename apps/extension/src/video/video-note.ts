@@ -2,7 +2,7 @@ import { buildAiDirectProviderRequest, extractAiDirectStreamDelta } from "@edgee
 import { consumeProviderEventStream } from "@edgeever/shared/provider-event-stream";
 import { normalizeVideoOutline, parseVideoOutlineModelText } from "@edgeever/shared/video-outline";
 import { clipMemoTitle } from "../clip-title";
-import { normalizeInstanceUrl } from "../extension";
+import { instanceFetch, normalizeInstanceUrl } from "../extension";
 import { chunkTranscript, formatTimestamp, sectionsFromOutline } from "./transcript";
 import type {
   OutlineAttempt,
@@ -195,7 +195,7 @@ export const postVideoOutline = async (
 ): Promise<OutlineAttempt> => {
   if (!body.blocks.length) return { ok: false, reason: "failed" };
   try {
-    const response = await fetch(`${normalizeInstanceUrl(settings.instanceUrl)}/api/v1/ai/video-outline/prepare`, {
+    const response = await instanceFetch(`${normalizeInstanceUrl(settings.instanceUrl)}/api/v1/ai/video-outline/prepare`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${settings.token}`,

@@ -13,9 +13,17 @@ export type Notebook = {
 };
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
-  instanceUrl: "",
+  instanceUrl: "https://edgeever.zenmizo.workers.dev",
   token: "",
   notebookId: "",
+};
+
+// HUB sits behind Cloudflare Access: send its login cookie, and report an
+// expired login (a redirect to the sign-in page) instead of a parse error.
+export const instanceFetch = async (url: string, init?: RequestInit) => {
+  const response = await fetch(url, { ...init, credentials: "include", redirect: "manual" });
+  if (response.type === "opaqueredirect") throw new Error(t("accessLoginRequired"));
+  return response;
 };
 
 const isInboxNotebook = (notebook: { id: string; slug?: string | null }) =>
@@ -71,7 +79,7 @@ export const edgeEverRequest = async <T>(settings: ExtensionSettings, path: stri
     throw new Error(t("missingSettingsDetails"));
   }
 
-  const response = await fetch(`${instanceUrl}${path}`, {
+  const response = await instanceFetch(`${instanceUrl}${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${settings.token}`,
@@ -99,7 +107,7 @@ export const edgeEverFormRequest = async <T>(
     throw new Error(t("missingSettingsDetails"));
   }
 
-  const response = await fetch(`${instanceUrl}${path}`, {
+  const response = await instanceFetch(`${instanceUrl}${path}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${settings.token}` },
     body: form,

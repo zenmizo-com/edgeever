@@ -1,3 +1,13 @@
+# HUB Webクリッパー
+
+HUB用に名前とアイコンを変え、Cloudflare Accessのログインを通るようにした版です。
+Based on [EdgeEver Web Clipper](https://github.com/tianma-if/edgeever)（AGPL-3.0）。公式の配布物ではありません。
+ストアには出さず、`bun run build:extension` で作った `dist` を読み込んで使います。
+
+---
+
+以下は元の説明です。
+
 # EdgeEver Web Clipper
 
 Chrome, Edge, and Firefox Manifest V3 extension for saving the current webpage, selected text, or a right-clicked image to a user's self-hosted EdgeEver instance.

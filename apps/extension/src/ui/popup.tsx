@@ -76,7 +76,7 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
   return <main className={initialClip ? "min-h-screen bg-card p-5" : "w-[340px] bg-card p-4"}>
     <header className="flex items-center gap-2">
       <img src="/icons/icon-32.png" width={28} height={28} alt="" className="shrink-0 rounded-lg" />
-      <h1 className="text-base font-semibold tracking-tight">EdgeEver</h1>
+      <h1 className="text-base font-semibold tracking-tight">HUB</h1>
       {!initialClip && <div id="capture-context" data-kind={access || (adapted ? "adapted" : "generic")} aria-live="polite"
         aria-label={mode?.platform ? `${mode.platform} · ${label}` : undefined}
         className="flex min-w-0 items-center gap-1 border-s border-border ps-2 text-xs text-muted-foreground">

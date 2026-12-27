@@ -5,6 +5,8 @@
 import html from "./index.html";
 import css from "./style.css";
 import client from "./client.txt";
+import icon from "./icon.svg";
+import touch from "./touch.png";
 
 const KINDS = ["article", "doc", "video", "notice", "event", "qa", "guide"];
 const HEAD = {
@@ -15,7 +17,7 @@ const HEAD = {
 const send = (body, type, status = 200) => new Response(body, { status, headers: { ...HEAD, "Content-Type": type + "; charset=utf-8" } });
 const json = (v, status = 200) => send(JSON.stringify(v), "application/json", status);
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const stop = (title, text, status = 403) => send(`<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/style.css"><div class="in page"><h1>${esc(title)}</h1><p>${esc(text)}</p><div class="row"><a class="btn" href="/cdn-cgi/access/logout">別のメールでログインする</a></div></div></html>`, "text/html", status);
+const stop = (title, text, status = 403) => send(`<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/style.css"><div class="in page"><h1>${esc(title)}</h1><p>${esc(text)}</p><div class="row"><a class="btn" href="/cdn-cgi/access/logout">別のメールでログインする</a></div></div></html>`, "text/html", status);
 
 class Bad extends Error {}
 const EMAIL = /^[^\s@,<>"]+@[^\s@,<>"]+\.[^\s@,<>"]+$/;
@@ -130,6 +132,8 @@ export default {
     const deny = (t, x, s) => (isApi ? json({ error: x }, s || 403) : stop(t, x, s));
     try {
       if (path === "/style.css") return send(css, "text/css");
+      if (path === "/favicon.svg" || path === "/favicon.ico") return send(icon, "image/svg+xml");
+      if (path === "/apple-touch-icon.png") return new Response(touch, { headers: { ...HEAD, "Content-Type": "image/png" } });
       /* Access を通っていない要求には何も見せない。設定を忘れたまま公開しても中身は出ない */
       if (!ctx.access) return deny("準備中です", "ログインの設定（Cloudflare Access）がまだ有効になっていません。");
       const id = await ctx.access.getIdentity().catch(() => null), email = String(id?.email || "").trim().toLowerCase();

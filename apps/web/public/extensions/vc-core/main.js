@@ -380,7 +380,9 @@ export default {
     const orgOf = (h) => h.org || h.cos.map((c) => c.name).join("、");
     /* 横並びのリンクは、アイコン付きのタイルにする */
     const TILE = [[/^view:companies/, "M4 21V4h10v17M14 9h6v12M2 21h20M7 8h4M7 12h4M7 16h4M17 13h0M17 17h0"], [/^view:people/, "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.500a4 4 0 0 1 0 7M18 15c2.500.500 4 2.500 4 6"], [/^view:meetings/, "M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"], [/^view:deals/, "M4 4h4v16H4zM10 4h4v11h-4zM16 4h4v7h-4z"], [/^view:portfolio/, "M3 8h18v12H3zM8 8V4h8v4M3 13h18"], [/^view:report/, "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4"], [/^view:pages/, "M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3zM12 7v14"], [/mail\.google/, "M3 6h18v12H3zM3 7l9 7 9-7"], [/calendar\.google/, "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"], [/drive\.google/, "M3 6h7l2 2h9v11H3z"], [/meet\.google/, "M3 7h12v10H3zM15 11l6-4v10l-6-4z"], [/^https?:/, "M8 16L17 7M9 7h8v8"], [/^book:/, "M6 3h13v18H6zM6 7H4M6 12H4M6 17H4"], [/./, "M6 3h8l4 4v14H6zM14 3v4h4"]];
-    const linkOf = (x, i, j) => { const ex = /^https?:/.test(x.to), row = S.home.blocks[i]?.shape === "row"; return `<button type="button" class="vc-link" data-a="${x.to ? "link" : "make"}" data-v="${i}.${j}">${row ? icon(TILE.find(([re]) => re.test(x.to || "note"))[1]) : ""}<b>${esc(x.name)}</b>${ex && !row ? icon("M8 16L17 7M9 7h8v8") : ""}${x.desc ? `<small>${esc(x.desc)}</small>` : ""}</button>`; };
+    /* HUBの中のURLは、別のタブを開かずに移る */
+    const here = (u) => { try { return new URL(u).origin === location.origin; } catch { return false; } };
+    const linkOf = (x, i, j) => { const ex = /^https?:/.test(x.to) && !here(x.to), row = S.home.blocks[i]?.shape === "row"; return `<button type="button" class="vc-link" data-a="${x.to ? "link" : "make"}" data-v="${i}.${j}">${row ? icon(TILE.find(([re]) => re.test(x.to || "note"))[1]) : ""}<b>${esc(x.name)}</b>${ex && !row ? icon("M8 16L17 7M9 7h8v8") : ""}${x.desc ? `<small>${esc(x.desc)}</small>` : ""}</button>`; };
     const links = (b, i) => b.items.length ? `<div class="vc-links ${b.shape}">${b.items.map((x, j) => linkOf(x, i, j)).join("")}</div>` : none("項目がありません。");
     /* 中身が無い欄は、見出しの横に一言だけ出す */
     const sect = (t, right, h, no) => `<div class="vc-sec"><h2>${t}${h ? "" : `<small>${no}</small>`}</h2>${right ? `<span>${right}</span>` : ""}</div>${h}`;
@@ -631,7 +633,7 @@ export default {
       async delblock() { if (!sure) { sure = 1; return drawForm(); } const l = S.home.blocks.filter((x, i) => i !== draft.at); await closeForm(); sure = 0; layout(l); },
       async link(e) {
         const [i, j] = e.dataset.v.split("."), x = S.home.blocks[i]?.items[j]; if (!x) return; const [k, ...v] = x.to.split(":"), ref = v.join(":");
-        if (/^https?$/.test(k)) return void window.open(x.to, "_blank", "noopener"); if (k === "view") return A.go({ dataset: { v: ref } }); if (k === "book") return S.books.some((b) => b.id === ref) ? ctx.ui.openNotebook(ref) : say("ノートブックが見つかりません。「編集」で選び直してください");
+        if (/^https?$/.test(k)) return void (here(x.to) ? location.assign(x.to) : window.open(x.to, "_blank", "noopener")); if (k === "view") return A.go({ dataset: { v: ref } }); if (k === "book") return S.books.some((b) => b.id === ref) ? ctx.ui.openNotebook(ref) : say("ノートブックが見つかりません。「編集」で選び直してください");
         const id = await db.reach(ref, x.name, db.bookOf(S.home.blocks[i])); if (!id) return say("ノートが見つかりません。「編集」で選び直してください"); if (id !== ref && !id.startsWith("local_")) relink(x, id); return ctx.ui.openNote(id);
       },
       /* まだ無いページ：見出しのノートブックに作って、リンクを付けてから開く */

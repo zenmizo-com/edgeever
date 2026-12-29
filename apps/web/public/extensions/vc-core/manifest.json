@@ -4,7 +4,7 @@
   "name": "VC台帳",
   "description": "面談、投資検討、企業と人物、Wiki、タスクをノートで管理します。",
   "author": "Zen",
-  "version": "0.33.1",
+  "version": "0.33.2",
   "apiVersion": "2",
   "settingsUi": "host",
   "entry": "./main.js",
